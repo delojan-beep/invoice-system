@@ -1,6 +1,7 @@
 import type { InvoiceDetail } from "@/src/domain/invoice-queries";
 import { formatFileSize } from "@/src/domain/format";
 import { formatMoney } from "@/src/domain/money";
+import { FileName } from "./file-name";
 
 /** Read-only lines, receipts and totals (subtotal, tax by rate, total). */
 export function InvoiceLines({ invoice }: { invoice: InvoiceDetail }) {
@@ -39,10 +40,10 @@ export function InvoiceLines({ invoice }: { invoice: InvoiceDetail }) {
                 <ul className="flex flex-col gap-1 text-base">
                   {line.attachments.map((a) => (
                     <li key={a.id} className="flex gap-3">
-                      <a href={`/attachments/${a.id}`} target="_blank" rel="noopener" className="text-brand-700 hover:underline">
-                        {a.file_name}
+                      <a href={`/attachments/${a.id}`} target="_blank" rel="noopener" className="flex min-w-0 text-brand-700 hover:underline">
+                        <FileName name={a.file_name} />
                       </a>
-                      <span className="text-ink-600">{formatFileSize(a.size_bytes)}</span>
+                      <span className="shrink-0 text-ink-600">{formatFileSize(a.size_bytes)}</span>
                     </li>
                   ))}
                   {missingReceipt && <li className="text-amber-800">No receipt attached</li>}

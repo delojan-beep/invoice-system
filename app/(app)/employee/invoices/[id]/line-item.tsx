@@ -5,6 +5,7 @@ import { formatFileSize } from "@/src/domain/format";
 import { formatMoney, type CurrencyInfo } from "@/src/domain/money";
 import { ActionButton } from "@/src/ui/action-button";
 import { Btn } from "@/src/ui/controls";
+import { FileName } from "@/src/ui/file-name";
 import type { FormState } from "./actions";
 import { LineForm, type LineFormValues } from "./line-form";
 import { Uploader } from "./uploader";
@@ -97,19 +98,21 @@ export function LineItem({
       {(line.attachments.length > 0 || missingReceipt) && (
         <ul className="flex flex-col gap-1">
           {line.attachments.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center gap-3 text-base">
-              <a href={`/attachments/${a.id}`} target="_blank" rel="noopener" className="text-brand-700 hover:underline">
-                {a.file_name}
+            <li key={a.id} className="flex items-center gap-3 text-base">
+              <a href={`/attachments/${a.id}`} target="_blank" rel="noopener" className="flex min-w-0 text-brand-700 hover:underline">
+                <FileName name={a.file_name} />
               </a>
-              <span className="text-ink-600">{formatFileSize(a.size_bytes)}</span>
+              <span className="shrink-0 text-ink-600">{formatFileSize(a.size_bytes)}</span>
               {editable && removeAttachment[a.id] && (
-                <ActionButton
-                  action={removeAttachment[a.id]}
-                  label="Remove"
-                  pendingLabel="Removing…"
-                  variant="link"
-                  confirmText={`Remove ${a.file_name}?`}
-                />
+                <div className="shrink-0">
+                  <ActionButton
+                    action={removeAttachment[a.id]}
+                    label="Remove"
+                    pendingLabel="Removing…"
+                    variant="link"
+                    confirmText={`Remove this receipt? ${a.file_name}`}
+                  />
+                </div>
               )}
             </li>
           ))}
