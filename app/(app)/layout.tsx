@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { rolePath, ROLES, type AppRole } from "@/src/auth/access";
 import { requireAccess } from "@/src/auth/dal";
+import { AccountMenu } from "@/src/ui/account-menu";
 import { NavLink } from "@/src/ui/nav-link";
 import { ThemeToggle } from "@/src/ui/theme-toggle";
 
@@ -27,32 +28,26 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         Skip to main content
       </a>
       <header className="border-b border-ink-200 bg-surface">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-1">
-          <span className="py-2 font-medium text-brand-900">Invoices</span>
-          <nav aria-label="Main" className="flex flex-wrap gap-4">
-            {areas.map((role) => (
-              <NavLink key={role} href={rolePath(role)}>
-                {ROLE_LABELS[role]}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-x-1 text-sm text-ink-600">
-            <ThemeToggle />
-            <span className="hidden px-3 sm:inline">{viewer.name || viewer.email}</span>
-            <Link
-              href="/set-password"
-              className="inline-flex min-h-11 items-center rounded-lg px-3 text-ink-700 transition-colors duration-150 hover:bg-ink-100 hover:text-ink-900"
+        {/* One row (56px) from sm up. Below sm the tabs drop to a second, scrollable row. */}
+        <div className="mx-auto flex max-w-5xl flex-wrap items-stretch px-4">
+          <Link href="/" className="inline-flex h-14 items-center text-base font-semibold text-brand-900">
+            Invoices
+          </Link>
+          {areas.length > 1 && (
+            <nav
+              aria-label="Main"
+              className="-mb-px order-last flex w-full gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:order-none sm:ml-8 sm:w-auto"
             >
-              Change password
-            </Link>
-            <form action="/auth/signout" method="post">
-              <button
-                type="submit"
-                className="inline-flex min-h-11 items-center rounded-lg px-3 text-ink-700 transition-colors duration-150 hover:bg-ink-100 hover:text-ink-900"
-              >
-                Sign out
-              </button>
-            </form>
+              {areas.map((role) => (
+                <NavLink key={role} href={rolePath(role)}>
+                  {ROLE_LABELS[role]}
+                </NavLink>
+              ))}
+            </nav>
+          )}
+          <div className="ml-auto flex h-14 items-center gap-1">
+            <ThemeToggle />
+            <AccountMenu name={viewer.name} email={viewer.email} />
           </div>
         </div>
       </header>

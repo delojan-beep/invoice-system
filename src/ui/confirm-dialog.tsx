@@ -78,7 +78,7 @@ function ConfirmDialog({
           {title}
         </h2>
         {detail && (
-          <p id={`${id}-detail`} className="whitespace-pre-line text-base text-ink-700">
+          <p id={`${id}-detail`} className="whitespace-pre-line text-base text-ink-700 [overflow-wrap:anywhere]">
             {detail}
           </p>
         )}
