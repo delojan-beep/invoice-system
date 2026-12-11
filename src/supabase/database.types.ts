@@ -330,6 +330,9 @@ isOneToOne: false
 "confirm_payment":
 { Args: { "p_actual_rate": number,"p_amount_received_minor": number,"p_amount_sent_minor": number,"p_fee_paid_by": Database["public"]['Enums']["wise_fee_payer"],"p_invoice": string,"p_received_currency": string,"p_sent_currency": string,"p_wise_fee_minor": number,"p_wise_transfer_id": string }; Returns: undefined
                            },
+"end_user_sessions":
+{ Args: { "p_user": string }; Returns: undefined
+                           },
 "ensure_monthly_draft":
 { Args: { "p_employee"?: string,"p_month"?: string }; Returns: string
                            },

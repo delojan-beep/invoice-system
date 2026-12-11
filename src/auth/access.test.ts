@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { decideAccess, homePath, needsPasswordSetup, type ViewerState } from "./access";
+import { canResetTwoFactor, decideAccess, homePath, needsPasswordSetup, type ViewerState } from "./access";
+
+describe("canResetTwoFactor", () => {
+  const person = { hasFactor: true, isSelf: false, active: true };
+
+  it("allows it for someone else who is active and has an authenticator", () => {
+    expect(canResetTwoFactor(person)).toBe(true);
+  });
+
+  it("refuses when there is nothing to reset", () => {
+    expect(canResetTwoFactor({ ...person, hasFactor: false })).toBe(false);
+  });
+
+  it("refuses for your own account", () => {
+    expect(canResetTwoFactor({ ...person, isSelf: true })).toBe(false);
+  });
+
+  it("refuses for someone inactive", () => {
+    expect(canResetTwoFactor({ ...person, active: false })).toBe(false);
+  });
+});
 
 const employee: ViewerState = {
   signedIn: true,

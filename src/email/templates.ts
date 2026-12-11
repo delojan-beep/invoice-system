@@ -66,6 +66,19 @@ ${googleHtml}`,
   };
 }
 
+export function twoFactorReset(input: { name: string; adminName: string; signInLink: string }): Rendered {
+  return {
+    subject: "Your two-factor sign-in was reset",
+    html: layout(
+      "Your two-factor sign-in was reset",
+      `<p style="margin:0 0 12px">Hi ${e(input.name)}, ${e(input.adminName)} reset your two-factor sign-in, so you've been signed out. Sign in again to set up your authenticator.</p>
+<p style="margin:0">If you didn't ask for this, contact ${e(input.adminName)} straight away.</p>
+${button(input.signInLink, "Sign in")}`,
+    ),
+    text: `Hi ${input.name}, ${input.adminName} reset your two-factor sign-in, so you've been signed out. Sign in again to set up your authenticator: ${input.signInLink}\n\nIf you didn't ask for this, contact ${input.adminName} straight away.`,
+  };
+}
+
 type Column = { key: keyof InvoiceRow; label: string };
 
 function table(rows: InvoiceRow[], columns: Column[]) {

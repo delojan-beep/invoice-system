@@ -82,7 +82,7 @@ curl -H "Authorization: Bearer $CRON_SECRET" "http://localhost:3000/api/cron?now
 
 ## Invoice PDFs and the Google Sheet backup
 
-- `/pdf/<invoice id>` returns the invoice PDF (owner and staff only): QNetwork's Business Number and address, the worker's name, address and NIC or passport number, lines and totals. Both invoice pages link to it, and the monthly summary attaches the month's PDFs.
+- `/pdf/<invoice id>` returns the invoice PDF (owner and staff only): the company's Business Number and address, the worker's name, address and NIC or passport number, lines and totals. Both invoice pages link to it, and the monthly summary attaches the month's PDFs.
 - The `sheet_backup` job appends each approved invoice to the backup sheet once (`GOOGLE_SA_JSON`, `BACKUP_SHEET_ID`). Values are written as plain values, never formulas.
 
 ## Launch checklist
@@ -105,6 +105,7 @@ The admin overview (`/admin`) shows most of these live.
 2. The invitation's one-time link signs them in. Approver, accounts and admin set up two-factor first.
 3. Anyone who arrived by email link and has no password is sent to `/set-password`, then to their home page. "Change password" in the header opens the same page, so a forgotten password is: request an email link, sign in, change it.
 4. After that they can use their password, an email link, or Continue with Google. Google only works for an address the admin has added, because sign-ups are off.
+5. If someone loses their authenticator, another admin clicks "Reset two-factor" on their page. That signs them out everywhere and emails them, and they set up a new one at their next sign-in. Admins can't reset their own, so keep at least two admins; if the only admin loses theirs, remove the factor in the Supabase dashboard.
 
 ## How access works
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { isAuthSessionMissingError } from "@supabase/supabase-js";
 import { createClient } from "@/src/supabase/server";
 import { decideAccess, needsPasswordSetup, ROLES, type AccessDecision, type AppRole, type ViewerState } from "./access";
 
@@ -34,11 +35,14 @@ export const getViewer = cache(async (): Promise<Viewer> => {
 
   // listFactors checks the user with the Auth server; reading the AAL from the
   // cookie session instead would trust unverified data.
-  const [{ data: profile }, { data: roleRows }, { data: factors }] = await Promise.all([
+  const [{ data: profile }, { data: roleRows }, { data: factors, error: factorsError }] = await Promise.all([
     supabase.from("profiles").select("name, email, status, timezone").eq("id", claims.sub).maybeSingle(),
     supabase.from("user_roles").select("role").eq("user_id", claims.sub),
     supabase.auth.mfa.listFactors(),
   ]);
+
+  // A two-factor reset ends the session, but its token stays valid until it expires.
+  if (isAuthSessionMissingError(factorsError)) return SIGNED_OUT;
 
   const roles = (roleRows ?? [])
     .map((r) => r.role as AppRole)

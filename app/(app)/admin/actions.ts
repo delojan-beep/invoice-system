@@ -7,6 +7,7 @@ import { ROLES } from "@/src/auth/access";
 import { requireAccess } from "@/src/auth/dal";
 import { FEES_LINE_TYPE } from "@/src/domain/admin-queries";
 import { sendInvitation } from "@/src/email/invite";
+import { sendTwoFactorResetNotice } from "@/src/email/two-factor-reset";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { toResult } from "@/src/domain/invoice-actions";
 import { createAdminClient } from "@/src/supabase/admin";
@@ -153,6 +154,36 @@ export async function resendInvitation(userId: string): Promise<FormState> {
   if (person?.status !== "active") return { error: "Only active people can be invited." };
   const result = await sendInvitation(person);
   return result === "sent" ? ok(`Invitation sent to ${person.email}`) : { error: "The invitation could not be sent. Try again." };
+}
+
+/**
+ * For a lost authenticator: ends all their sessions, removes it and emails them.
+ * At their next sign-in they set up a new one. Sessions go first, so a failure
+ * leaves the authenticator in place and the admin can simply try again.
+ */
+export async function resetTwoFactor(userId: string): Promise<FormState> {
+  const viewer = await requireAccess(["admin"]);
+  if (userId === viewer.id) return { error: "You can't reset your own two-factor. Ask another admin." };
+
+  const supabase = await createClient();
+  const { data: person } = await supabase.from("profiles").select("name, email, status").eq("id", userId).single();
+  if (person?.status !== "active") return { error: "Only active people can have their two-factor reset." };
+
+  const mfa = createAdminClient().auth.admin.mfa;
+  const { data, error } = await mfa.listFactors({ userId });
+  if (error) return { error: "Two-factor could not be reset. Try again." };
+  if (!data.factors.some((f) => f.status === "verified")) return { error: "They have no two-factor to reset." };
+
+  const { error: sessionsError } = await supabase.rpc("end_user_sessions", { p_user: userId });
+  if (sessionsError) return { error: "Two-factor could not be reset. Try again." };
+
+  for (const factor of data.factors) {
+    const { error: deleteError } = await mfa.deleteFactor({ userId, id: factor.id });
+    if (deleteError) return { error: "Two-factor could not be fully reset. Try again." };
+  }
+
+  const notice = await sendTwoFactorResetNotice(person, viewer.name || viewer.email);
+  redirect(`/admin/users/${userId}?reset=${notice === "sent" ? "1" : "not-emailed"}`);
 }
 
 /** Inactive: no sign-in (banned in Auth), no new monthly drafts; past invoices stay. */
