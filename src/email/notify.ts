@@ -4,6 +4,7 @@ import { deliver, type Email } from "./transport";
 
 export type NotificationType =
   | "invitation"
+  | "two_factor_reset"
   | "status_update"
   | "daily_summary"
   | "deadline_warning"

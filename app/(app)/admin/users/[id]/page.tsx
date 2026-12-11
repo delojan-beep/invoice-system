@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { canResetTwoFactor } from "@/src/auth/access";
 import { requireAccess } from "@/src/auth/dal";
-import { getNextEmployeeCode, getReferenceLists, getUser, timezones } from "@/src/domain/admin-queries";
+import { getNextEmployeeCode, getReferenceLists, getUser, hasTwoFactor, timezones } from "@/src/domain/admin-queries";
 import { ActionButton } from "@/src/ui/action-button";
 import { Card } from "@/src/ui/controls";
-import { resendInvitation, setUserStatus, updateUser } from "../../actions";
+import { resendInvitation, resetTwoFactor, setUserStatus, updateUser } from "../../actions";
 import { UserForm } from "../user-form";
 
 // Waits for the access check on the server before rendering (see Cache Components docs).
@@ -13,12 +14,25 @@ export const instant = false;
 export default async function UserPage({ params, searchParams }: PageProps<"/admin/users/[id]">) {
   const viewer = await requireAccess(["admin"]);
   const { id } = await params;
-  const { created } = await searchParams;
+  const { created, reset } = await searchParams;
   const [user, lists, nextCode] = await Promise.all([getUser(id), getReferenceLists(), getNextEmployeeCode()]);
   if (!user) notFound();
 
   const currencies = lists.currencies.filter((c) => c.active || c.code === user.default_currency).map((c) => c.code);
   const isSelf = user.id === viewer.id;
+  const active = user.status === "active";
+  const twoFactor = await hasTwoFactor(user.id);
+  const canReset = twoFactor === true && canResetTwoFactor({ hasFactor: true, isSelf, active });
+  const twoFactorNote =
+    twoFactor === null
+      ? "Two-factor status couldn't be checked. Reload the page to try again."
+      : !twoFactor
+        ? "Not set up. Approver, accounts and admin roles set it up at their next sign-in."
+        : isSelf
+          ? "On. You can't reset your own. If you lose your authenticator, ask another admin."
+          : !active
+            ? "On. Make them active first if it needs resetting."
+            : "On. If they've lost their authenticator, check it's really them by phone or in person, then reset it. They'll be signed out and emailed, and they'll set up a new one at their next sign-in.";
 
   return (
     <div className="flex flex-col gap-8">
@@ -35,6 +49,16 @@ export default async function UserPage({ params, searchParams }: PageProps<"/adm
         {created === "not-invited" && (
           <p role="alert" className="mt-2 text-base text-red-700">
             Added, but the invitation could not be sent. Use &ldquo;Send invitation&rdquo; below to try again.
+          </p>
+        )}
+        {reset === "1" && (
+          <p role="status" className="mt-2 text-base text-green-700">
+            Two-factor reset. {user.name} has been signed out and emailed.
+          </p>
+        )}
+        {reset === "not-emailed" && (
+          <p role="alert" className="mt-2 text-base text-red-700">
+            Two-factor reset, but the email could not be sent. Tell {user.name} directly.
           </p>
         )}
       </div>
@@ -71,8 +95,23 @@ export default async function UserPage({ params, searchParams }: PageProps<"/adm
         </Card>
       )}
 
+      <Card title="Two-factor sign-in">
+        <div className="flex flex-col gap-3">
+          <p className="text-base text-ink-600">{twoFactorNote}</p>
+          {canReset && (
+            <ActionButton
+              action={resetTwoFactor.bind(null, user.id)}
+              label="Reset two-factor"
+              pendingLabel="Resetting…"
+              variant="danger"
+              confirmText={`Reset two-factor for ${user.name}? They will be signed out and must set up their authenticator again.`}
+            />
+          )}
+        </div>
+      </Card>
+
       <Card title="Status">
-        {user.status === "active" ? (
+        {active ? (
           <div className="flex flex-col gap-3">
             <p className="text-base text-ink-600">
               Active. Making someone inactive stops them signing in and stops new monthly drafts. Their past invoices stay,

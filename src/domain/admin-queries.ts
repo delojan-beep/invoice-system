@@ -1,6 +1,7 @@
 import "server-only";
 import { nextEmployeeCode } from "@/src/domain/employee-code";
 import { isUuid } from "@/src/domain/ids";
+import { createAdminClient } from "@/src/supabase/admin";
 import { createClient } from "@/src/supabase/server";
 
 // Reads for the admin pages. Row-level security lets only admins (with
@@ -37,6 +38,19 @@ export async function getUser(id: string) {
     .maybeSingle();
   if (error) throw error;
   return data ? { ...data, roles: data.roles.map((r) => r.role) } : null;
+}
+
+/**
+ * Whether someone has a working authenticator; null if Supabase can't say. Uses
+ * the secret key, so call it only after requireAccess(["admin"]).
+ */
+export async function hasTwoFactor(userId: string) {
+  const { data, error } = await createAdminClient().auth.admin.mfa.listFactors({ userId });
+  if (error) {
+    console.error("Could not read two-factor status", error.message);
+    return null;
+  }
+  return data.factors.some((f) => f.status === "verified");
 }
 
 export async function getReferenceLists() {

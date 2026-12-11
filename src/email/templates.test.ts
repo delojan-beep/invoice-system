@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { dailySummary, escapeHtml, invitation, monthlySummary, statusUpdate, withNote, type InvoiceRow } from "./templates";
+import { dailySummary, escapeHtml, invitation, monthlySummary, statusUpdate, twoFactorReset, withNote, type InvoiceRow } from "./templates";
+
+describe("twoFactorReset", () => {
+  const email = twoFactorReset({ name: "<Jude>", adminName: "<Sam>", signInLink: "http://localhost:3000/login" });
+
+  it("names who reset it and links to sign-in, with names escaped", () => {
+    expect(email.subject).toBe("Your two-factor sign-in was reset");
+    expect(email.html).toContain("&lt;Sam&gt; reset your two-factor sign-in");
+    expect(email.html).toContain("Hi &lt;Jude&gt;");
+    expect(email.html).not.toContain("<Sam>");
+    expect(email.html).toContain("http://localhost:3000/login");
+  });
+
+  it("tells them what to do if they didn't ask for it", () => {
+    expect(email.text).toContain("If you didn't ask for this, contact <Sam> straight away.");
+  });
+});
 
 const row = (over: Partial<InvoiceRow> = {}): InvoiceRow => ({
   employee: "Nimal Perera",

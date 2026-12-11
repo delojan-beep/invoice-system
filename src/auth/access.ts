@@ -20,6 +20,14 @@ export function needsTwoFactor(roles: readonly AppRole[]) {
 }
 
 /**
+ * Whether an admin may clear this person's authenticator. Never their own: that
+ * would let a stolen admin session remove the admin's own protection.
+ */
+export function canResetTwoFactor(person: { hasFactor: boolean; isSelf: boolean; active: boolean }) {
+  return person.hasFactor && !person.isSelf && person.active;
+}
+
+/**
  * People who arrived by email link haven't chosen a password yet. Signing in
  * with a password or Google shows they don't need this prompt.
  */
