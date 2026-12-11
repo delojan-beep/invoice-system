@@ -163,8 +163,9 @@ reset role;
 -- ---------------------------------------------------------------------------
 
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1', 'aal2');
-select is((select count(*) from public.bills), 3::bigint, 'accounts can read every bill');
-select is((select count(*) from public.bank_transactions), 4::bigint, 'accounts can read every bank charge');
+-- Count only this file's fixture rows, so leftover rows in a dev database don't change the result.
+select is((select count(*) from public.bills where id::text like '70000000-%'), 3::bigint, 'accounts can read every bill');
+select is((select count(*) from public.bank_transactions where bank_account_id = '40000000-0000-0000-0000-000000000001'), 4::bigint, 'accounts can read every bank charge');
 
 select lives_ok(
   $$ insert into public.reconciliation_matches (id, transaction_id, bill_id, charge_amount_minor, bill_amount_minor, matched_by)
