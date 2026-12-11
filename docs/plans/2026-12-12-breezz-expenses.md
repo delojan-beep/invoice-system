@@ -58,6 +58,12 @@ Each phase can be shipped and used on its own.
 
 **Time:** about 2–3 days of build and review.
 
+### Phase 1b: PDF bank statements (approved 2026-12-12; needs an API key)
+
+- Upload a PDF statement and Claude reads the rows (date, description, amount). You check them on the same preview screen as CSV, then import.
+- It works for any bank and for scanned PDFs. It uses the same service as phase 4, at a cost of a few cents per statement.
+- Built right after phase 1 ships. CSV goes first.
+
 ### Phase 2: spend reports
 
 - Spend by vendor, category and month, converted to the base currency using the existing `exchange_rates`.
