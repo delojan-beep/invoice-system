@@ -18,6 +18,12 @@ const ROLE_LABELS: Record<AppRole, string> = {
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const viewer = await requireAccess();
   const areas = ROLES.filter((r) => viewer.roles.includes(r));
+  // Expenses (bills, bank, reconciliation) is for accounts and admin only.
+  const showExpenses = viewer.roles.includes("accounts") || viewer.roles.includes("admin");
+  const links = [
+    ...areas.map((role) => ({ href: rolePath(role), label: ROLE_LABELS[role] })),
+    ...(showExpenses ? [{ href: "/expenses", label: "Expenses" }] : []),
+  ];
 
   return (
     <div className="flex min-h-screen flex-col bg-ink-50 text-ink-900">
@@ -33,14 +39,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <Link href="/" className="inline-flex h-14 items-center text-base font-semibold text-brand-900">
             Invoices
           </Link>
-          {areas.length > 1 && (
+          {links.length > 1 && (
             <nav
               aria-label="Main"
               className="-mb-px order-last flex w-full gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] sm:order-none sm:ml-8 sm:w-auto"
             >
-              {areas.map((role) => (
-                <NavLink key={role} href={rolePath(role)}>
-                  {ROLE_LABELS[role]}
+              {links.map((link) => (
+                <NavLink key={link.href} href={link.href}>
+                  {link.label}
                 </NavLink>
               ))}
             </nav>
