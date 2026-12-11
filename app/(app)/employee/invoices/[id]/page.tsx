@@ -206,7 +206,7 @@ export default async function InvoicePage({ params }: PageProps<"/employee/invoi
             <li key={e.id} className="text-base">
               <p className="text-ink-900">
                 <span className="font-medium">{ACTION_LABELS[e.action] ?? e.action}</span>
-                <span className="text-ink-600"> · {actorLabel(e.actor_id, viewer.id, invoice.employee_id)}</span>
+                <span className="text-ink-600"> · {actorLabel(e.action, e.actor_id, viewer.id, invoice.employee_id)}</span>
               </p>
               {e.comment && <p className="text-ink-700">“{e.comment}”</p>}
               {e.system_note && e.action.startsWith("line") && (

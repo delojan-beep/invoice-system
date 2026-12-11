@@ -21,9 +21,10 @@ export const ACTION_LABELS: Record<string, string> = {
 };
 
 /** Who did it, from the invoice owner's point of view. */
-export function actorLabel(actorId: string | null, viewerId: string, ownerId: string) {
+export function actorLabel(action: string, actorId: string | null, viewerId: string, ownerId: string) {
   if (actorId === null) return "System";
   if (actorId === viewerId) return "You";
   if (actorId === ownerId) return "Employee";
-  return "CEO";
+  // Only accounts can confirm a payment; every other action by someone else is the CEO's.
+  return action === "payment_confirm" ? "Accounts" : "CEO";
 }
