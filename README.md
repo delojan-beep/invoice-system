@@ -85,6 +85,17 @@ curl -H "Authorization: Bearer $CRON_SECRET" "http://localhost:3000/api/cron?now
 - `/pdf/<invoice id>` returns the invoice PDF (owner and staff only): the company's Business Number and address, the worker's name, address and NIC or passport number, lines and totals. Both invoice pages link to it, and the monthly summary attaches the month's PDFs.
 - The `sheet_backup` job appends each approved invoice to the backup sheet once (`GOOGLE_SA_JSON`, `BACKUP_SHEET_ID`). Values are written as plain values, never formulas.
 
+## Bills by email
+
+Bills sent to a Resend address are read and appear under **Expenses → Inbox**. Setup:
+
+1. In Resend, turn on **receiving** for the domain (or use the `<id>.resend.app` address Resend gives the account) and copy that address.
+2. In Resend, add a webhook for the event `email.received` with the URL `https://<site>/api/inbound-email`. Copy its signing secret.
+3. In Vercel, set `RESEND_WEBHOOK_SECRET` to that secret (and keep `RESEND_API_KEY`, which the route uses to fetch the email and its attachments). Redeploy.
+4. In **Settings → Bills by email**, list the senders allowed to send bills, one address or `@domain` per line. Leave it empty to allow the accounts and admin users.
+
+Requests without a valid Resend signature get 401 and nothing is stored. Mail from senders not on the list is logged and dropped.
+
 ## Launch checklist
 
 The admin overview (`/admin`) shows most of these live.

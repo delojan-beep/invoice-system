@@ -9,6 +9,8 @@ type Option = { id: string; name: string };
 
 export type BillFormValues = {
   vendorId: string;
+  /** A vendor name to create, for example one read from a bill. */
+  newVendor?: string;
   billDate: string;
   dueDate: string | null;
   reference: string | null;
@@ -50,7 +52,7 @@ export function BillForm({
           </Select>
         </Label>
         <Label text="Or a new vendor">
-          <Input name="newVendor" type="text" maxLength={120} />
+          <Input name="newVendor" type="text" maxLength={120} defaultValue={values?.newVendor ?? ""} />
         </Label>
       </div>
 

@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { requireAccess } from "@/src/auth/dal";
 import type { AppRole } from "@/src/auth/access";
@@ -11,6 +12,8 @@ import { BILL_FILE_TYPES, MAX_BILL_FILE_BYTES } from "@/src/domain/expenses";
 import { amountMatch } from "@/src/domain/bank-import/matching";
 import { baseCurrencyCode } from "@/src/domain/expense-queries";
 import { matchAllocation, noBillReasonText } from "@/src/domain/expenses";
+import { INBOX_PATH_PATTERN } from "@/src/domain/inbox";
+import { readInboxItem } from "@/src/expenses/process-inbox";
 import { listCurrencies } from "@/src/domain/staff-queries";
 import { parseAmount } from "@/src/domain/money";
 import { createClient } from "@/src/supabase/server";
@@ -136,6 +139,32 @@ export async function clearNoBill(transactionId: string): Promise<FormState> {
 
 // --- Bills ----------------------------------------------------------------
 
+/**
+ * A vendor is either picked from the list or created here. An existing name is reused, not duplicated.
+ * Returns the vendor id, or the error to show.
+ */
+async function resolveVendor(
+  viewerId: string,
+  input: { vendorId?: string; newVendor?: string },
+): Promise<{ vendorId?: string; error?: string }> {
+  const supabase = await createClient();
+  let vendorId = input.vendorId || "";
+  const newName = (input.newVendor ?? "").trim();
+  if (newName) {
+    const { data: existing } = await supabase.from("vendors").select("id").ilike("name", newName).maybeSingle();
+    if (existing) {
+      vendorId = existing.id;
+    } else {
+      const { data: created, error } = await supabase.from("vendors").insert({ name: newName }).select("id").single();
+      if (error) return { error: fail(error).error };
+      vendorId = created.id;
+      await logEvent(viewerId, "save_vendor", {}, { vendor_id: created.id, name: newName });
+    }
+  }
+  if (!vendorId) return { error: "Choose a vendor, or type the name of a new one" };
+  return { vendorId };
+}
+
 const billSchema = z.object({
   vendorId: z.union([z.uuid(), z.literal("")]).optional(),
   newVendor: z.string().trim().max(120, "Keep the vendor name under 120 characters").optional(),
@@ -166,24 +195,11 @@ export async function saveBill(billId: string | null, _prev: FormState, formData
     return { error: `Enter the amount as a number, with up to ${currency.decimal_places} decimal places` };
   }
 
-  // A vendor is either picked from the list or created here. An existing name is reused, not duplicated.
-  let vendorId = input.vendorId || "";
-  const newName = (input.newVendor ?? "").trim();
-  if (newName) {
-    const { data: existing } = await supabase.from("vendors").select("id").ilike("name", newName).maybeSingle();
-    if (existing) {
-      vendorId = existing.id;
-    } else {
-      const { data: created, error } = await supabase.from("vendors").insert({ name: newName }).select("id").single();
-      if (error) return fail(error);
-      vendorId = created.id;
-      await logEvent(viewer.id, "save_vendor", {}, { vendor_id: created.id, name: newName });
-    }
-  }
-  if (!vendorId) return { error: "Choose a vendor, or type the name of a new one" };
+  const vendor = await resolveVendor(viewer.id, input);
+  if (vendor.error || !vendor.vendorId) return { error: vendor.error ?? "Choose a vendor" };
 
   const row = {
-    vendor_id: vendorId,
+    vendor_id: vendor.vendorId,
     category_id: input.categoryId || null,
     bill_date: input.billDate,
     due_date: input.dueDate || null,
@@ -453,4 +469,110 @@ export async function matchChargeToBill(transactionId: string, _prev: FormState,
   const billId = text(formData.get("bill"));
   if (!z.uuid().safeParse(billId).success) return { error: "Choose a bill to match" };
   return matchCharge(transactionId, billId);
+}
+
+// --- Bills inbox ----------------------------------------------------------
+
+const inboxFileSchema = z.object({
+  path: z.string().regex(INBOX_PATH_PATTERN, "That file path is not allowed"),
+  fileName: z.string().min(1).max(255),
+  mimeType: z.enum(BILL_FILE_TYPES),
+  size: z.number().int().positive().max(MAX_BILL_FILE_BYTES, "That file is over 10 MB"),
+});
+
+/**
+ * The browser uploads the file to inbox/ first (as with bill files), then this records it and
+ * starts reading it in the background. The page then waits for the reading to finish.
+ */
+export async function createInboxItem(file: {
+  path: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+}): Promise<{ id?: string; error?: string }> {
+  const viewer = await requireAccess(EXPENSE_ROLES);
+  const parsed = inboxFileSchema.safeParse(file);
+  const supabase = await createClient();
+
+  if (!parsed.success) {
+    if (INBOX_PATH_PATTERN.test(file.path)) await supabase.storage.from("bill-files").remove([file.path]);
+    return { error: "Attach a PDF, JPG or PNG up to 10 MB." };
+  }
+  const { data, error } = await supabase
+    .from("bill_inbox")
+    .insert({
+      source: "upload",
+      status: "reading",
+      storage_path: parsed.data.path,
+      file_name: parsed.data.fileName,
+      mime_type: parsed.data.mimeType,
+      size_bytes: parsed.data.size,
+      created_by: viewer.id,
+    })
+    .select("id")
+    .single();
+  if (error) {
+    await supabase.storage.from("bill-files").remove([parsed.data.path]);
+    return { error: fail(error).error };
+  }
+
+  const id = data.id;
+  after(() => readInboxItem(id).catch((err) => console.error(`Reading inbox item ${id} failed`, err)));
+  return { id };
+}
+
+/**
+ * Creates the bill from an inbox item, once. The database locks the item and links its file;
+ * the vendor and the amount are checked here first.
+ */
+export async function confirmInboxItem(inboxId: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const viewer = await requireAccess(EXPENSE_ROLES);
+  const parsed = billSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+  const input = parsed.data;
+
+  const supabase = await createClient();
+  const { data: currency } = await supabase
+    .from("currencies")
+    .select("decimal_places")
+    .eq("code", input.currency)
+    .maybeSingle();
+  if (!currency) return { error: "Choose a currency" };
+  const amountMinor = parseAmount(input.amount, currency.decimal_places);
+  if (amountMinor === null || amountMinor <= 0) {
+    return { error: `Enter the amount as a number, with up to ${currency.decimal_places} decimal places` };
+  }
+
+  const vendor = await resolveVendor(viewer.id, input);
+  if (vendor.error || !vendor.vendorId) return { error: vendor.error ?? "Choose a vendor" };
+
+  const { data: billId, error } = await supabase.rpc("confirm_bill_inbox", {
+    p_inbox: inboxId,
+    p_vendor: vendor.vendorId,
+    p_bill_date: input.billDate,
+    p_due_date: input.dueDate || undefined,
+    p_reference: input.reference || undefined,
+    p_amount_minor: amountMinor,
+    p_currency: input.currency,
+    p_category: input.categoryId || undefined,
+    p_notes: input.notes || undefined,
+  });
+  if (error) return fail(error);
+  redirect(`/expenses/bills/${billId}`);
+}
+
+/** Sets an item aside without making a bill. Its file stays in Storage. */
+export async function discardInboxItem(inboxId: string): Promise<FormState> {
+  await requireAccess(EXPENSE_ROLES);
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("bill_inbox")
+    .update({ status: "discarded" })
+    .eq("id", inboxId)
+    .in("status", ["ready", "failed"])
+    .select("id")
+    .maybeSingle();
+  if (error) return fail(error);
+  if (!data) return { error: "This item is still being read, or it is already done." };
+  redirect("/expenses/inbox");
 }

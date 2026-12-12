@@ -57,20 +57,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"currencies": {
-                  Row: {
-                    "active": boolean,"code": string,"decimal_places": number,"name": string,"symbol": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "active"?: boolean,"code": string,"decimal_places": number,"name": string,"symbol": string
-                  }
-                  Update: {
-                    "active"?: boolean,"code"?: string,"decimal_places"?: number,"name"?: string,"symbol"?: string
-                  }
-                  Relationships: [
-                    
-                  ]
                 },"bank_accounts": {
                   Row: {
                     "created_at": string,"csv_mapping": Json | null,"currency_code": string,"id": string,"name": string,"updated_at": string
@@ -181,6 +167,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"bill_inbox": {
+                  Row: {
+                    "amount_minor": number | null,"attempts": number,"bill_date": string | null,"bill_id": string | null,"created_at": string,"created_by": string | null,"currency_code": string | null,"due_date": string | null,"email_from": string | null,"email_message_id": string | null,"email_subject": string | null,"email_text": string | null,"error": string | null,"file_name": string | null,"id": string,"mime_type": string | null,"reference": string | null,"size_bytes": number | null,"source": Database["public"]['Enums']["bill_inbox_source"],"status": Database["public"]['Enums']["bill_inbox_status"],"storage_path": string | null,"updated_at": string,"vendor_name": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_minor"?: number | null,"attempts"?: number,"bill_date"?: string | null,"bill_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency_code"?: string | null,"due_date"?: string | null,"email_from"?: string | null,"email_message_id"?: string | null,"email_subject"?: string | null,"email_text"?: string | null,"error"?: string | null,"file_name"?: string | null,"id"?: string,"mime_type"?: string | null,"reference"?: string | null,"size_bytes"?: number | null,"source": Database["public"]['Enums']["bill_inbox_source"],"status"?: Database["public"]['Enums']["bill_inbox_status"],"storage_path"?: string | null,"updated_at"?: string,"vendor_name"?: string | null
+                  }
+                  Update: {
+                    "amount_minor"?: number | null,"attempts"?: number,"bill_date"?: string | null,"bill_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"currency_code"?: string | null,"due_date"?: string | null,"email_from"?: string | null,"email_message_id"?: string | null,"email_subject"?: string | null,"email_text"?: string | null,"error"?: string | null,"file_name"?: string | null,"id"?: string,"mime_type"?: string | null,"reference"?: string | null,"size_bytes"?: number | null,"source"?: Database["public"]['Enums']["bill_inbox_source"],"status"?: Database["public"]['Enums']["bill_inbox_status"],"storage_path"?: string | null,"updated_at"?: string,"vendor_name"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bill_inbox_bill_id_fkey"
+      columns: ["bill_id"]
+isOneToOne: false
+      referencedRelation: "bills"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bill_inbox_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bill_inbox_currency_code_fkey"
+      columns: ["currency_code"]
+isOneToOne: false
+      referencedRelation: "currencies"
+      referencedColumns: ["code"]
+    }
+                  ]
                 },"bills": {
                   Row: {
                     "amount_minor": number,"bill_date": string,"category_id": string | null,"created_at": string,"created_by": string,"currency_code": string,"due_date": string | null,"id": string,"notes": string | null,"reference": string | null,"status": Database["public"]['Enums']["bill_status"],"updated_at": string,"vendor_id": string
@@ -219,102 +237,19 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"expense_categories": {
+                },"currencies": {
                   Row: {
-                    "created_at": string,"id": string,"name": string
+                    "active": boolean,"code": string,"decimal_places": number,"name": string,"symbol": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"name": string
+                    "active"?: boolean,"code": string,"decimal_places": number,"name": string,"symbol": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"name"?: string
+                    "active"?: boolean,"code"?: string,"decimal_places"?: number,"name"?: string,"symbol"?: string
                   }
                   Relationships: [
-                  ]
-                },"reconciliation_events": {
-                  Row: {
-                    "action": string,"actor_id": string | null,"bill_id": string | null,"created_at": string,"detail": Json,"id": string,"transaction_id": string | null
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "action": string,"actor_id"?: string | null,"bill_id"?: string | null,"created_at"?: string,"detail"?: Json,"id"?: string,"transaction_id"?: string | null
-                  }
-                  Update: {
-                    "action"?: string,"actor_id"?: string | null,"bill_id"?: string | null,"created_at"?: string,"detail"?: Json,"id"?: string,"transaction_id"?: string | null
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "reconciliation_events_actor_id_fkey"
-      columns: ["actor_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "reconciliation_events_bill_id_fkey"
-      columns: ["bill_id"]
-isOneToOne: false
-      referencedRelation: "bills"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "reconciliation_events_transaction_id_fkey"
-      columns: ["transaction_id"]
-isOneToOne: false
-      referencedRelation: "bank_transactions"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"reconciliation_matches": {
-                  Row: {
-                    "bill_amount_minor": number,"bill_id": string,"charge_amount_minor": number,"created_at": string,"id": string,"matched_by": string,"transaction_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "bill_amount_minor": number,"bill_id": string,"charge_amount_minor": number,"created_at"?: string,"id"?: string,"matched_by": string,"transaction_id": string
-                  }
-                  Update: {
-                    "bill_amount_minor"?: number,"bill_id"?: string,"charge_amount_minor"?: number,"created_at"?: string,"id"?: string,"matched_by"?: string,"transaction_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "reconciliation_matches_bill_id_fkey"
-      columns: ["bill_id"]
-isOneToOne: false
-      referencedRelation: "bills"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "reconciliation_matches_matched_by_fkey"
-      columns: ["matched_by"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "reconciliation_matches_transaction_id_fkey"
-      columns: ["transaction_id"]
-isOneToOne: false
-      referencedRelation: "bank_transactions"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"vendors": {
-                  Row: {
-                    "aliases": string[],"created_at": string,"default_category_id": string | null,"expected_monthly": boolean,"id": string,"name": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "aliases"?: string[],"created_at"?: string,"default_category_id"?: string | null,"expected_monthly"?: boolean,"id"?: string,"name": string,"updated_at"?: string
-                  }
-                  Update: {
-                    "aliases"?: string[],"created_at"?: string,"default_category_id"?: string | null,"expected_monthly"?: boolean,"id"?: string,"name"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "vendors_default_category_id_fkey"
-      columns: ["default_category_id"]
-isOneToOne: false
-      referencedRelation: "expense_categories"
-      referencedColumns: ["id"]
-    }
+                    
                   ]
                 },"exchange_rates": {
                   Row: {
@@ -341,6 +276,20 @@ isOneToOne: false
       referencedRelation: "currencies"
       referencedColumns: ["code"]
     }
+                  ]
+                },"expense_categories": {
+                  Row: {
+                    "created_at": string,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"invoices": {
                   Row: {
@@ -504,6 +453,70 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"reconciliation_events": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"bill_id": string | null,"created_at": string,"detail": NonNullable<Json>,"id": string,"transaction_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"bill_id"?: string | null,"created_at"?: string,"detail"?: NonNullable<Json>,"id"?: string,"transaction_id"?: string | null
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"bill_id"?: string | null,"created_at"?: string,"detail"?: NonNullable<Json>,"id"?: string,"transaction_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reconciliation_events_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reconciliation_events_bill_id_fkey"
+      columns: ["bill_id"]
+isOneToOne: false
+      referencedRelation: "bills"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reconciliation_events_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: false
+      referencedRelation: "bank_transactions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reconciliation_matches": {
+                  Row: {
+                    "bill_amount_minor": number,"bill_id": string,"charge_amount_minor": number,"created_at": string,"id": string,"matched_by": string,"transaction_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bill_amount_minor": number,"bill_id": string,"charge_amount_minor": number,"created_at"?: string,"id"?: string,"matched_by": string,"transaction_id": string
+                  }
+                  Update: {
+                    "bill_amount_minor"?: number,"bill_id"?: string,"charge_amount_minor"?: number,"created_at"?: string,"id"?: string,"matched_by"?: string,"transaction_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reconciliation_matches_bill_id_fkey"
+      columns: ["bill_id"]
+isOneToOne: false
+      referencedRelation: "bills"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reconciliation_matches_matched_by_fkey"
+      columns: ["matched_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reconciliation_matches_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: false
+      referencedRelation: "bank_transactions"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"settings": {
                   Row: {
                     "key": string,"updated_at": string,"updated_by": string | null,"value": NonNullable<Json>
@@ -558,6 +571,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"vendors": {
+                  Row: {
+                    "aliases": (string)[],"created_at": string,"default_category_id": string | null,"expected_monthly": boolean,"id": string,"name": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aliases"?: (string)[],"created_at"?: string,"default_category_id"?: string | null,"expected_monthly"?: boolean,"id"?: string,"name": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "aliases"?: (string)[],"created_at"?: string,"default_category_id"?: string | null,"expected_monthly"?: boolean,"id"?: string,"name"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vendors_default_category_id_fkey"
+      columns: ["default_category_id"]
+isOneToOne: false
+      referencedRelation: "expense_categories"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -570,28 +603,13 @@ isOneToOne: false
 "can_manage_expenses":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
-"reconcile_clear_no_bill":
-{ Args: { "p_transaction": string }; Returns: undefined
-                           },
-"reconcile_import":
-{ Args: { "p_bank_account": string,"p_file_name": string,"p_mapping": Json,"p_rows": Json,"p_source": string }; Returns: Json
-                           },
-"reconcile_match":
-{ Args: { "p_bill_minor": number,"p_bill": string,"p_charge_minor": number,"p_transaction": string }; Returns: string
-                           },
-"reconcile_set_no_bill":
-{ Args: { "p_reason": string,"p_transaction": string }; Returns: undefined
-                           },
-"reconcile_set_void":
-{ Args: { "p_bill": string,"p_void": boolean }; Returns: undefined
-                           },
-"reconcile_unmatch":
-{ Args: { "p_match": string }; Returns: undefined
-                           },
 "claim_notifications":
 { Args: { "p_invoices": (string)[],"p_periods": (string)[],"p_recipient": string,"p_type": string }; Returns: {
               "claimed_invoice_id": string,"claimed_log_id": string
             }[]
+                           },
+"confirm_bill_inbox":
+{ Args: { "p_amount_minor": number,"p_bill_date": string,"p_category"?: string,"p_currency": string,"p_due_date"?: string,"p_inbox": string,"p_notes"?: string,"p_reference"?: string,"p_vendor": string }; Returns: string
                            },
 "confirm_payment":
 { Args: { "p_actual_rate": number,"p_amount_received_minor": number,"p_amount_sent_minor": number,"p_fee_paid_by": Database["public"]['Enums']["wise_fee_payer"],"p_invoice": string,"p_received_currency": string,"p_sent_currency": string,"p_wise_fee_minor": number,"p_wise_transfer_id": string }; Returns: undefined
@@ -623,6 +641,24 @@ isOneToOne: false
 "recall_invoice":
 { Args: { "p_invoice": string }; Returns: undefined
                            },
+"reconcile_clear_no_bill":
+{ Args: { "p_transaction": string }; Returns: undefined
+                           },
+"reconcile_import":
+{ Args: { "p_bank_account": string,"p_file_name": string,"p_mapping": Json,"p_rows": Json,"p_source": string }; Returns: Json
+                           },
+"reconcile_match":
+{ Args: { "p_bill": string,"p_bill_minor": number,"p_charge_minor": number,"p_transaction": string }; Returns: string
+                           },
+"reconcile_set_no_bill":
+{ Args: { "p_reason": string,"p_transaction": string }; Returns: undefined
+                           },
+"reconcile_set_void":
+{ Args: { "p_bill": string,"p_void": boolean }; Returns: undefined
+                           },
+"reconcile_unmatch":
+{ Args: { "p_match": string }; Returns: undefined
+                           },
 "reject_invoice":
 { Args: { "p_comment": string,"p_invoice": string }; Returns: undefined
                            },
@@ -637,7 +673,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "employee"|"approver"|"accounts"|"admin","bill_status": "unpaid"|"paid"|"void","invoice_status": "draft"|"submitted"|"approved"|"rejected"|"paid","paid_marker": "approver"|"employee","user_status": "active"|"inactive","wise_fee_payer": "company"|"deducted"
+            "app_role": "employee"|"approver"|"accounts"|"admin","bill_inbox_source": "upload"|"email","bill_inbox_status": "reading"|"ready"|"failed"|"confirmed"|"discarded","bill_status": "unpaid"|"paid"|"void","invoice_status": "draft"|"submitted"|"approved"|"rejected"|"paid","paid_marker": "approver"|"employee","user_status": "active"|"inactive","wise_fee_payer": "company"|"deducted"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -753,7 +789,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["employee", "approver", "accounts", "admin"],"bill_status": ["unpaid", "paid", "void"],"invoice_status": ["draft", "submitted", "approved", "rejected", "paid"],"paid_marker": ["approver", "employee"],"user_status": ["active", "inactive"],"wise_fee_payer": ["company", "deducted"]
+            "app_role": ["employee", "approver", "accounts", "admin"],"bill_inbox_source": ["upload", "email"],"bill_inbox_status": ["reading", "ready", "failed", "confirmed", "discarded"],"bill_status": ["unpaid", "paid", "void"],"invoice_status": ["draft", "submitted", "approved", "rejected", "paid"],"paid_marker": ["approver", "employee"],"user_status": ["active", "inactive"],"wise_fee_payer": ["company", "deducted"]
           }
         }
 } as const

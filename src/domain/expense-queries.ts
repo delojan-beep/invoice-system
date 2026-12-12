@@ -262,3 +262,36 @@ export async function listBankAccountsWithImports() {
   if (imports.error) throw imports.error;
   return { accounts, imports: imports.data };
 }
+
+// --- Bills inbox -----------------------------------------------------------
+
+export async function listInbox() {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("bill_inbox")
+    .select("id, source, status, file_name, email_from, email_subject, vendor_name, bill_date, amount_minor, currency_code, error, bill_id, created_at")
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return data;
+}
+
+export async function getInboxItem(id: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("bill_inbox").select("*").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+/** Bills with the same vendor, amount and currency. The reference is compared in findDuplicateBill (domain/inbox.ts). */
+export async function listBillsForDuplicateCheck(vendorId: string, amountMinor: number, currencyCode: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("bills")
+    .select("id, vendor_id, reference, amount_minor, currency_code, status")
+    .eq("vendor_id", vendorId)
+    .eq("amount_minor", amountMinor)
+    .eq("currency_code", currencyCode);
+  if (error) throw error;
+  return data;
+}
