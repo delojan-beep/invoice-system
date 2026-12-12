@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ROLES } from "@/src/auth/access";
 import { requireAccess } from "@/src/auth/dal";
 import { FEES_LINE_TYPE } from "@/src/domain/admin-queries";
+import { parseSenderEntries } from "@/src/domain/inbound-email";
 import { sendInvitation } from "@/src/email/invite";
 import { sendTwoFactorResetNotice } from "@/src/email/two-factor-reset";
 import type { PostgrestError } from "@supabase/supabase-js";
@@ -319,6 +320,7 @@ const settingsSchema = z.object({
   wording_deadline_warning: z.string().max(1000),
   wording_overdue_alert: z.string().max(1000),
   wording_monthly_summary: z.string().max(1000),
+  bill_inbox_senders: z.string().max(2000, "Keep the sender list under 2,000 characters"),
 });
 
 export async function saveSettings(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -331,7 +333,13 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const s = parsed.data;
 
+  const senders = parseSenderEntries(s.bill_inbox_senders);
+  if (senders.invalid.length > 0) {
+    return { error: `Not an email address or @domain: ${senders.invalid[0]}` };
+  }
+
   const values: Record<string, unknown> = {
+    bill_inbox_senders: senders.entries, // empty = the accounts and admin users
     review_period_days: s.review_period_days,
     daily_summary_time: s.daily_summary_time,
     monthly_summary: { day: s.monthly_day, time: s.monthly_time, timezone: s.monthly_timezone },

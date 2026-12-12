@@ -14,6 +14,7 @@ export default async function ExpensesLayout({ children }: LayoutProps<"/expense
         <NavLink href="/expenses" exact>
           Reconcile
         </NavLink>
+        <NavLink href="/expenses/inbox">Inbox</NavLink>
         <NavLink href="/expenses/bills">Bills</NavLink>
         <NavLink href="/expenses/vendors">Vendors</NavLink>
         <NavLink href="/expenses/bank">Bank</NavLink>

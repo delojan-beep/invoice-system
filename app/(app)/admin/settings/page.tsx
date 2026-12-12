@@ -39,6 +39,7 @@ export default async function SettingsPage() {
             companyBn: company.business_number ?? "",
             companyAddress: company.address ?? "",
             wording: (s.email_wording ?? {}) as Record<string, string>,
+            billInboxSenders: list(s.bill_inbox_senders, []),
           }}
         />
       </Card>

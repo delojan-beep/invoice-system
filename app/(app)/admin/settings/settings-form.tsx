@@ -20,6 +20,7 @@ export type SettingsValues = {
   companyBn: string;
   companyAddress: string;
   wording: Record<string, string>;
+  billInboxSenders: string[];
 };
 
 
@@ -142,6 +143,13 @@ export function SettingsForm({
         <Label text="Company address">
           <Textarea name="company_address" rows={3} defaultValue={initial.companyAddress} maxLength={500} />
         </Label>
+      </Section>
+
+      <Section title="Bills by email">
+        <Label text="Senders allowed to send bills" hint="One address or @domain per line, for example billing@vendor.com or @vendor.com. Leave empty to allow the accounts and admin users.">
+          <Textarea name="bill_inbox_senders" rows={4} defaultValue={initial.billInboxSenders.join("\n")} maxLength={2000} className="font-mono" />
+        </Label>
+        <p className="text-base text-ink-600">Mail from anyone else is dropped. Forward or send bills to the address set up in Resend.</p>
       </Section>
 
       <Section title="Email wording">

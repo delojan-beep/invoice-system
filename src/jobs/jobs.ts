@@ -6,6 +6,7 @@ import { dailySummary, deadlineWarning, monthlySummary, overdueAlert, withNote }
 import type { Attachment } from "@/src/email/transport";
 import { loadInvoicePdfData } from "@/src/pdf/invoice-data";
 import { renderInvoicePdf } from "@/src/pdf/invoice-pdf";
+import { retryStaleReads } from "@/src/expenses/process-inbox";
 import { createAdminClient } from "@/src/supabase/admin";
 import { isDailyDue, isMonthlyDue, localTime, parseClock } from "./clock";
 import { appUrl, getSettings, INVOICE_FIELDS, peopleWithRoles, toRow, type AppRole } from "./data";
@@ -214,6 +215,7 @@ export async function runJobs(now: Date): Promise<JobResult[]> {
     ["daily_summary", () => dailySummaries(now)],
     ["monthly_summary", () => monthlySummaries(now)],
     ["sheet_backup", () => exportToSheet(now)],
+    ["bill_inbox_reads", () => retryStaleReads(now)],
   ];
   const results: JobResult[] = [];
   for (const [job, run] of jobs) {
