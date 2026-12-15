@@ -4,7 +4,7 @@ import { runJobs } from "@/src/jobs/jobs";
 
 // Vercel Cron calls this every 15 minutes (vercel.json) with
 // "Authorization: Bearer <CRON_SECRET>". Each job decides whether it is due.
-export const maxDuration = 60;
+export const maxDuration = 300; // Vercel Hobby maximum; reading a bill with Gemini can take over a minute.
 
 function authorized(request: NextRequest) {
   const secret = process.env.CRON_SECRET;

@@ -6,8 +6,11 @@ import { parseAmount } from "./money";
 // No network or database access here: the API client is injected, so tests use recorded answers.
 // The server-only code that creates the real client and runs the items lives in src/expenses/process-inbox.ts.
 
-/** The Gemini model that reads bills. Change it here only. */
-export const READER_MODEL = "gemini-3.8-flash";
+/**
+ * The Gemini model that reads bills. Change it here only.
+ * Flash-lite: on the free tier it answers in seconds, where gemini-3.8-flash took 1-2 minutes.
+ */
+export const READER_MODEL = "gemini-3.5-flash-lite";
 
 export const READER_SYSTEM_PROMPT =
   "You read one supplier bill, invoice or receipt for a company's expense records. " +
