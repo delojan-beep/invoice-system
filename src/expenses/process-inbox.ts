@@ -9,7 +9,7 @@ import { createAdminClient } from "@/src/supabase/admin";
 // no signed-in user here; the caller has already checked the role.
 
 const NOT_SET_UP = "Bill reading is not set up (GEMINI_API_KEY missing)";
-const GAVE_UP = "Reading didn't finish after 3 tries. Fill in the bill by hand.";
+const GAVE_UP = `Reading didn't finish after ${MAX_READ_ATTEMPTS} tries. Fill in the bill by hand.`;
 
 type InboxRow = {
   id: string;
