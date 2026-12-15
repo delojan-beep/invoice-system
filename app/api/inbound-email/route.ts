@@ -7,7 +7,7 @@ import { readInboxItem } from "@/src/expenses/process-inbox";
 // Resend calls this when an email arrives at the bills address (webhook event email.received).
 // The signature is checked before anything else. A sender that is not on the allowlist is logged
 // and answered with 200 (so Resend does not retry); a failure to store is answered with 500 so it does.
-export const maxDuration = 60;
+export const maxDuration = 300; // Vercel Hobby maximum; reading a bill with Gemini can take over a minute.
 
 const emailReceived = z.object({
   type: z.literal("email.received"),

@@ -33,7 +33,7 @@ A bill needs a vendor and an amount (`not null` in the database). A forwarded em
 **Reading:**
 
 - One Gemini API call per document, through the official `@google/genai` package, which is a **new dependency**.
-- Model: Gemini 3.8 Flash (`gemini-3.8-flash`), set as one constant in `src/domain/bill-reading.ts`. Structured JSON output (`responseJsonSchema`).
+- Model: Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`; changed from `gemini-3.8-flash` on 2026-12-16 because the free tier took 1-2 minutes per call there), set as one constant in `src/domain/bill-reading.ts`. Structured JSON output (`responseJsonSchema`).
 - The PDF or image is sent as-is.
 - The answer comes back in a fixed format: vendor, dates, reference, amount and currency. It is checked against a zod schema.
 - The vendor name the reader finds is matched against existing vendors and their aliases. If none matches, the form offers "create vendor *Telnyx*".

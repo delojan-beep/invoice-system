@@ -176,7 +176,7 @@ describe("readBill", () => {
     expect(result).toEqual({ ok: true, reading: TELNYX });
     expect(generateContent).toHaveBeenCalledTimes(1);
     const params = generateContent.mock.calls[0][0];
-    expect(params.model).toBe("gemini-3.8-flash");
+    expect(params.model).toBe("gemini-3.5-flash-lite");
     expect(params.contents).toEqual([{ role: "user", parts: billParts({ kind: "pdf", data: "QUJD" }) }]);
     expect(params.config.systemInstruction).toContain("supplier bill");
     expect(params.config.responseMimeType).toBe("application/json");
