@@ -10,8 +10,11 @@ export const INBOX_STATUS_LABELS: Record<InboxStatus, string> = {
   discarded: "Discarded",
 };
 
-/** Reading is retried by the cron job until an item has been tried this many times. */
-export const MAX_READ_ATTEMPTS = 3;
+/**
+ * Reading is retried by the cron job until an item has been tried this many times.
+ * Six, because Gemini's free tier often answers "503 high demand" for a while; cron runs every 15 minutes.
+ */
+export const MAX_READ_ATTEMPTS = 6;
 
 /** An item still reading after this long (since its last attempt started) is picked up by cron. */
 export const STALE_READ_MS = 10 * 60 * 1000;
