@@ -9,7 +9,8 @@ export type NotificationType =
   | "daily_summary"
   | "deadline_warning"
   | "overdue_alert"
-  | "monthly_summary";
+  | "monthly_summary"
+  | "missing_bills";
 
 /**
  * Sends one email and logs it, success or failure. Used for emails that follow

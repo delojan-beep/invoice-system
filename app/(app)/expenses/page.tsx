@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { requireAccess } from "@/src/auth/dal";
 import { BILL_STATUS_LABELS } from "@/src/domain/expenses";
-import { loadReconcile, listBankAccounts } from "@/src/domain/expense-queries";
-import { formatDate } from "@/src/domain/format";
+import { listMissingVendors, loadReconcile, listBankAccounts } from "@/src/domain/expense-queries";
+import { formatDate, formatMonth } from "@/src/domain/format";
+import { previousMonth } from "@/src/domain/missing-bills";
 import { formatMoney } from "@/src/domain/money";
 import { listCurrencies } from "@/src/domain/staff-queries";
 import { ActionButton } from "@/src/ui/action-button";
@@ -23,10 +24,13 @@ export default async function ReconcilePage({ searchParams }: PageProps<"/expens
   const account = pick("account") && /^[0-9a-f-]{36}$/i.test(pick("account")!) ? pick("account") : undefined;
   const month = pick("month") && /^\d{4}-\d{2}$/.test(pick("month")!) ? pick("month") : undefined;
 
-  const [{ charges, bills, noBill }, accounts, currencies] = await Promise.all([
+  // Last month's expected bills: the month before today (UTC).
+  const missingMonth = previousMonth(new Date().toISOString().slice(0, 10));
+  const [{ charges, bills, noBill }, accounts, currencies, missingVendors] = await Promise.all([
     loadReconcile({ account, month }),
     listBankAccounts(),
     listCurrencies(),
+    listMissingVendors(missingMonth),
   ]);
   const money = (minor: number, code: string) => {
     const currency = currencies.find((c) => c.code === code);
@@ -66,6 +70,23 @@ export default async function ReconcilePage({ searchParams }: PageProps<"/expens
           </button>
         </form>
       </div>
+
+      {missingVendors.length > 0 && (
+        <Card title="Bills expected but missing">
+          <div className="flex flex-col gap-3">
+            <p className="text-base text-ink-700">No bill dated in {formatMonth(`${missingMonth}-01`)} yet.</p>
+            <ul className="flex flex-col divide-y divide-ink-100">
+              {missingVendors.map((v) => (
+                <li key={v.id} className="py-1 first:pt-0 last:pb-0">
+                  <Link href={`/expenses/bills?vendor=${v.id}`} className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">
+                    {v.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Card>
+      )}
 
       <Card title="Charges without a bill">
         {charges.length === 0 ? (

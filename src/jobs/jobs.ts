@@ -1,14 +1,17 @@
 import "server-only";
-import { formatMonth } from "@/src/domain/format";
+import { monthRange } from "@/src/domain/expenses";
+import { formatDate, formatMonth } from "@/src/domain/format";
 import { isOverdue } from "@/src/domain/invoice";
+import { addDays, chargesNeedingBill, isoWeekKey, missingExpectedVendors, previousMonth } from "@/src/domain/missing-bills";
+import { formatMoney } from "@/src/domain/money";
 import { sendOnce } from "@/src/email/notify";
-import { dailySummary, deadlineWarning, monthlySummary, overdueAlert, withNote } from "@/src/email/templates";
+import { dailySummary, deadlineWarning, missingBills, monthlySummary, overdueAlert, withNote } from "@/src/email/templates";
 import type { Attachment } from "@/src/email/transport";
 import { loadInvoicePdfData } from "@/src/pdf/invoice-data";
 import { renderInvoicePdf } from "@/src/pdf/invoice-pdf";
 import { retryStaleReads } from "@/src/expenses/process-inbox";
 import { createAdminClient } from "@/src/supabase/admin";
-import { isDailyDue, isMonthlyDue, localTime, parseClock } from "./clock";
+import { isDailyDue, isMonthlyDue, isWeeklyDue, localTime, parseClock } from "./clock";
 import { appUrl, getSettings, INVOICE_FIELDS, peopleWithRoles, toRow, type AppRole } from "./data";
 import { fetchRates } from "./rates";
 import { exportToSheet } from "./sheet";
@@ -189,6 +192,103 @@ export async function monthlySummaries(now: Date): Promise<string> {
   return results.join("; ");
 }
 
+/**
+ * Weekly, from Monday 9:00 in each accounts person's timezone: vendors expected to bill
+ * monthly that did not bill last month, and bank charges older than a week with no bill.
+ * The ISO week is the claim period, so a late or repeated run sends one email at most.
+ */
+export async function missingBillAlerts(now: Date): Promise<string> {
+  const due = (await peopleWithRoles(["accounts"])).filter((p) => isWeeklyDue(now, p.timezone, 1, 9 * 60));
+  if (due.length === 0) return "not due";
+
+  const supabase = createAdminClient();
+  const settings = await getSettings();
+  // Read once for everyone due this run; only the bills and charges depend on each person's date.
+  const [vendorRead, currencyRead] = await Promise.all([
+    supabase.from("vendors").select("id, name, expected_monthly, created_at"),
+    supabase.from("currencies").select("code, symbol, decimal_places"),
+  ]);
+  if (vendorRead.error) throw vendorRead.error;
+  if (currencyRead.error) throw currencyRead.error;
+  const currencies = new Map(currencyRead.data.map((c) => [c.code, c]));
+
+  const results: string[] = [];
+  for (const person of due) {
+    const local = localTime(now, person.timezone);
+    const month = previousMonth(local.date);
+    const period = isoWeekKey(local.date);
+    const range = monthRange(month)!;
+
+    const billRead = await supabase
+      .from("bills")
+      .select("vendor_id, bill_date, status")
+      .gte("bill_date", range.from)
+      .lte("bill_date", range.to);
+    if (billRead.error) throw billRead.error;
+
+    // Supabase returns at most 1,000 rows per query, so charges are read in pages and their matches are
+    // read for just those charges; otherwise matches past the cap would make paid charges look unbilled.
+    const chargeRows = [];
+    for (let from = 0; ; from += 1000) {
+      const page = await supabase
+        .from("bank_transactions")
+        .select("id, booked_on, description, amount_minor, currency_code, no_bill_reason, payment_id")
+        .lt("amount_minor", 0)
+        .is("no_bill_reason", null)
+        .is("payment_id", null)
+        .lte("booked_on", addDays(local.date, -7))
+        .order("booked_on")
+        .order("id")
+        .range(from, from + 999);
+      if (page.error) throw page.error;
+      chargeRows.push(...page.data);
+      if (page.data.length < 1000) break;
+    }
+    const matchedByCharge = new Map<string, number>();
+    for (let i = 0; i < chargeRows.length; i += 100) {
+      const matchRead = await supabase
+        .from("reconciliation_matches")
+        .select("transaction_id, charge_amount_minor")
+        .in("transaction_id", chargeRows.slice(i, i + 100).map((c) => c.id));
+      if (matchRead.error) throw matchRead.error;
+      for (const m of matchRead.data) {
+        matchedByCharge.set(m.transaction_id, (matchedByCharge.get(m.transaction_id) ?? 0) + m.charge_amount_minor);
+      }
+    }
+
+    const vendors = missingExpectedVendors({ vendors: vendorRead.data, bills: billRead.data, month });
+    const charges = chargesNeedingBill({
+      charges: chargeRows.map((c) => ({ ...c, matchedMinor: matchedByCharge.get(c.id) ?? 0 })),
+      today: local.date,
+      minAgeDays: 7,
+    });
+
+    // Nothing missing: the claim is kept as "skipped", so this week is done and no email goes out.
+    const status = await sendOnce("missing_bills", person.email, [{ invoiceId: null, period }], () => {
+      if (vendors.length === 0 && charges.length === 0) return null;
+      return {
+        to: person.email,
+        ...withNote(missingBills({
+          recipientName: person.name,
+          month,
+          vendors,
+          charges: charges.map((c) => {
+            const currency = currencies.get(c.currencyCode);
+            return {
+              date: formatDate(`${c.bookedOn}T00:00:00Z`, "UTC"),
+              description: c.description,
+              amount: currency ? formatMoney(c.remainingMinor, currency) : String(c.remainingMinor),
+            };
+          }),
+          link: appUrl("/expenses"),
+        }), note(settings, "missing_bills")),
+      };
+    });
+    results.push(`${person.name} (${period}): ${status}${status === "sent" ? ` (${vendors.length} vendors, ${charges.length} charges)` : ""}`);
+  }
+  return results.join("; ");
+}
+
 /** Invoice PDFs as email attachments, named by invoice number. */
 async function invoicePdfs(invoiceIds: string[], timeZone: string): Promise<Attachment[]> {
   const supabase = createAdminClient();
@@ -214,6 +314,7 @@ export async function runJobs(now: Date): Promise<JobResult[]> {
     ["overdue_alerts", () => overdueAlerts(now)],
     ["daily_summary", () => dailySummaries(now)],
     ["monthly_summary", () => monthlySummaries(now)],
+    ["missing_bills", () => missingBillAlerts(now)],
     ["sheet_backup", () => exportToSheet(now)],
     ["bill_inbox_reads", () => retryStaleReads(now)],
   ];

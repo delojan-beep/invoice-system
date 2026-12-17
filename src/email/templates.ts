@@ -1,6 +1,8 @@
 // Email wording. Every value that comes from people (names, descriptions,
 // comments) is escaped before it goes into HTML.
 
+import { formatMonth } from "@/src/domain/format";
+
 export function escapeHtml(value: string) {
   return value
     .replace(/&/g, "&amp;")
@@ -235,5 +237,58 @@ export function monthlySummary(args: { recipientName: string; month: string; row
     subject,
     html: layout(subject, `<p>Hi ${e(recipientName)},</p>${highlight}${rows.length ? table(rows, columns) : "<p>No invoices submitted for this month yet.</p>"}${button(link, "Open all invoices")}`),
     text: `Hi ${recipientName},\n\n${open.length ? `${open.length} still waiting for approval or payment.\n\n` : ""}All invoices for ${month}:\n${textTable(rows, columns) || "None yet."}\n\nOpen all invoices: ${link}\n`,
+  };
+}
+
+// --- Accounts: missing bills (weekly) -----------------------------------------
+
+export function missingBills(args: {
+  recipientName: string;
+  month: string; // "2026-11"
+  vendors: { name: string }[];
+  charges: { date: string; description: string; amount: string }[]; // date and amount already formatted
+  link: string;
+}): Rendered {
+  const { recipientName, vendors, charges, link } = args;
+  const monthLabel = formatMonth(`${args.month}-01`);
+  const parts = [
+    vendors.length ? `${vendors.length} vendor${vendors.length === 1 ? "" : "s"}` : "",
+    charges.length ? `${charges.length} charge${charges.length === 1 ? "" : "s"}` : "",
+  ].filter(Boolean);
+  const subject = `Missing bills: ${parts.join(", ")}`;
+
+  const cell = (text: string, align = "left") =>
+    `<td align="${align}" style="padding:6px 8px;border-bottom:1px solid #f4f4f5;font-size:14px">${e(text)}</td>`;
+  const head = (labels: [string, string][]) =>
+    `<tr>${labels.map(([label, align]) => `<th align="${align}" style="padding:6px 8px;border-bottom:1px solid #e4e4e7;font-size:12px;color:#71717a">${e(label)}</th>`).join("")}</tr>`;
+
+  const sections: { title: string; html: string; text: string }[] = [];
+  if (vendors.length) {
+    sections.push({
+      title: `Expected monthly bills missing for ${monthLabel} (${vendors.length})`,
+      html: `<ul style="margin:8px 0 16px;padding-left:20px;font-size:14px">${vendors.map((v) => `<li style="margin:4px 0">${e(v.name)}</li>`).join("")}</ul>`,
+      text: vendors.map((v) => `- ${v.name}`).join("\n"),
+    });
+  }
+  if (charges.length) {
+    sections.push({
+      title: `Bank charges without a bill (${charges.length})`,
+      html: `<table cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin:8px 0 16px">${head([
+        ["Date", "left"],
+        ["Description", "left"],
+        ["Amount", "right"],
+      ])}${charges.map((c) => `<tr>${cell(c.date)}${cell(c.description)}${cell(c.amount, "right")}</tr>`).join("")}</table>`,
+      text: charges.map((c) => `- ${c.date} · ${c.description} · ${c.amount}`).join("\n"),
+    });
+  }
+
+  const html = sections.map((s) => `<h2 style="font-size:15px;margin:16px 0 4px">${e(s.title)}</h2>${s.html}`).join("");
+  const text = sections.map((s) => `${s.title}\n${s.text}`).join("\n\n");
+
+  return {
+    subject,
+    html: layout(subject, `<p>Hi ${e(recipientName)},</p><p>These need a bill or a reason before month-end.</p>${html}${button(link, "Open Reconcile")}`,
+      "You get this on Monday mornings while bills are missing."),
+    text: `Hi ${recipientName},\n\nThese need a bill or a reason before month-end.\n\n${text}\n\nOpen Reconcile: ${link}\n`,
   };
 }

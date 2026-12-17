@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDailyDue, isMonthlyDue, localDate, localTime, parseClock } from "./clock";
+import { isDailyDue, isMonthlyDue, isoWeekday, isWeeklyDue, localDate, localTime, parseClock } from "./clock";
 
 describe("localTime", () => {
   it("reads the wall clock in a timezone", () => {
@@ -53,5 +53,40 @@ describe("localDate", () => {
   it("dates an instant in a timezone", () => {
     expect(localDate("2026-10-28T03:00:00Z", "America/Toronto")).toBe("2026-10-27");
     expect(localDate("2026-10-28T03:00:00Z", "Asia/Colombo")).toBe("2026-10-28");
+  });
+});
+
+describe("isoWeekday", () => {
+  it("numbers Monday 1 to Sunday 7", () => {
+    expect(isoWeekday("2026-12-21")).toBe(1);
+    expect(isoWeekday("2026-12-27")).toBe(7);
+  });
+});
+
+describe("isWeeklyDue (Monday 9:00 local, through the week)", () => {
+  const at = parseClock("09:00", "09:00");
+  it("is not due before 9 on Monday", () => {
+    expect(isWeeklyDue(new Date("2026-12-21T03:29:00Z"), "Asia/Colombo", 1, at)).toBe(false); // Mon 08:59 Colombo
+  });
+  it("is due from 9 on Monday", () => {
+    expect(isWeeklyDue(new Date("2026-12-21T03:30:00Z"), "Asia/Colombo", 1, at)).toBe(true); // Mon 09:00 Colombo
+  });
+  it("is due at any time later in the same week", () => {
+    expect(isWeeklyDue(new Date("2026-12-23T12:00:00Z"), "Asia/Colombo", 1, at)).toBe(true); // Wed
+    expect(isWeeklyDue(new Date("2026-12-27T12:00:00Z"), "Asia/Colombo", 1, at)).toBe(true); // Sun
+  });
+  it("is not due the Monday after, until 9 there", () => {
+    expect(isWeeklyDue(new Date("2027-01-03T23:00:00Z"), "Asia/Colombo", 1, at)).toBe(false); // Mon 04:30 Colombo
+    expect(isWeeklyDue(new Date("2027-01-04T03:30:00Z"), "Asia/Colombo", 1, at)).toBe(true); // Mon 09:00 Colombo
+  });
+  it("is due in a timezone still on Sunday, because that Sunday is the tail of last week (same claim key)", () => {
+    const instant = new Date("2026-12-21T04:00:00Z");
+    expect(isWeeklyDue(instant, "Asia/Colombo", 1, at)).toBe(true); // Mon 09:30, week W52
+    expect(isWeeklyDue(instant, "America/Toronto", 1, at)).toBe(true); // Sun 23:00, week W51 (its Monday was 14 Dec)
+  });
+  it("is not due in a timezone where Monday has not started yet", () => {
+    const instant = new Date("2026-12-14T12:00:00Z");
+    expect(isWeeklyDue(instant, "America/Toronto", 1, at)).toBe(false); // Mon 07:00 Toronto
+    expect(isWeeklyDue(instant, "Asia/Colombo", 1, at)).toBe(true); // Mon 17:30 Colombo
   });
 });
