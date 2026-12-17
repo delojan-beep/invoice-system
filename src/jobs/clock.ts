@@ -49,6 +49,22 @@ export function isMonthlyDue(now: Date, timeZone: string, day: number, at: numbe
   return local.day > day || (local.day === day && local.minutes >= at);
 }
 
+/** ISO weekday of a calendar date: 1 = Monday ... 7 = Sunday. */
+export function isoWeekday(localDate: string) {
+  const [y, m, d] = localDate.split("-").map(Number);
+  return ((new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7) + 1;
+}
+
+/**
+ * Has this ISO week's `weekday` (1 = Monday) at `at` (minutes) arrived, in that timezone?
+ * On or after that moment, through the end of the week (Sunday), like isMonthlyDue.
+ */
+export function isWeeklyDue(now: Date, timeZone: string, weekday: number, at: number) {
+  const local = localTime(now, timeZone);
+  const today = isoWeekday(local.date);
+  return today > weekday || (today === weekday && local.minutes >= at);
+}
+
 /** The local date of an instant, for "already sent today?" checks. */
 export function localDate(iso: string, timeZone: string) {
   return localTime(new Date(iso), timeZone).date;

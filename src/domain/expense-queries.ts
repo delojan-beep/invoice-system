@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@/src/supabase/server";
 import { suggestBills, type MatchBill, type MatchCharge, type Suggestion } from "./bank-import/matching";
 import { monthRange, type BillStatus } from "./expenses";
+import { missingExpectedVendors } from "./missing-bills";
 import { listCurrencies } from "./staff-queries";
 
 // Reads for the Expenses pages. They run with the viewer's own session, so row-level security
@@ -197,6 +198,20 @@ export async function loadReconcile(filters: { account?: string; month?: string 
       reason: n.no_bill_reason ?? "",
     })),
   };
+}
+
+/** Vendors ticked "expected monthly" with no bill dated in `month` ("2026-11"). */
+export async function listMissingVendors(month: string) {
+  const range = monthRange(month);
+  if (!range) return [];
+  const supabase = await createClient();
+  const [{ data: vendors, error: vendorError }, { data: bills, error: billError }] = await Promise.all([
+    supabase.from("vendors").select("id, name, expected_monthly, created_at").eq("expected_monthly", true),
+    supabase.from("bills").select("vendor_id, bill_date, status").gte("bill_date", range.from).lte("bill_date", range.to),
+  ]);
+  if (vendorError) throw vendorError;
+  if (billError) throw billError;
+  return missingExpectedVendors({ vendors, bills, month });
 }
 
 export async function listVendors() {
