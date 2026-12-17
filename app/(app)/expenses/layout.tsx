@@ -10,7 +10,8 @@ export default async function ExpensesLayout({ children }: LayoutProps<"/expense
 
   return (
     <div className="flex flex-col gap-6">
-      <nav aria-label="Expenses" className="-mt-2 flex gap-4 overflow-x-auto whitespace-nowrap border-b border-ink-200 [scrollbar-width:none]">
+      {/* Wraps onto a second row on narrow screens, so every section stays visible without sideways scrolling. */}
+      <nav aria-label="Expenses" className="-mt-2 flex flex-wrap gap-x-4 border-b border-ink-200">
         <NavLink href="/expenses" exact>
           Reconcile
         </NavLink>
