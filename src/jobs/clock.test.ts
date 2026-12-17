@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDailyDue, isMonthlyDue, isoWeekday, isWeeklyDue, localDate, localTime, parseClock } from "./clock";
+import { isDailyDue, isMonthlyDue, isoWeekday, isWeeklyDue, localDate, localTime, parseClock, parseWeeklySchedule } from "./clock";
 
 describe("localTime", () => {
   it("reads the wall clock in a timezone", () => {
@@ -60,6 +60,30 @@ describe("isoWeekday", () => {
   it("numbers Monday 1 to Sunday 7", () => {
     expect(isoWeekday("2026-12-21")).toBe(1);
     expect(isoWeekday("2026-12-27")).toBe(7);
+  });
+});
+
+describe("parseWeeklySchedule", () => {
+  it("reads a valid weekday and time", () => {
+    expect(parseWeeklySchedule({ weekday: 5, time: "17:45" })).toEqual({ weekday: 5, at: 17 * 60 + 45 });
+    expect(parseWeeklySchedule({ weekday: 7, time: "00:00" })).toEqual({ weekday: 7, at: 0 });
+  });
+
+  it("falls back to Monday 9:00 when missing or invalid", () => {
+    const monday9 = { weekday: 1, at: 9 * 60 };
+    expect(parseWeeklySchedule(undefined)).toEqual(monday9);
+    expect(parseWeeklySchedule(null)).toEqual(monday9);
+    expect(parseWeeklySchedule("tuesday")).toEqual(monday9);
+    expect(parseWeeklySchedule({})).toEqual(monday9);
+    expect(parseWeeklySchedule({ weekday: 0, time: "09:00" })).toEqual(monday9);
+    expect(parseWeeklySchedule({ weekday: 8, time: "09:00" })).toEqual(monday9);
+    expect(parseWeeklySchedule({ weekday: "2", time: "09:00" })).toEqual(monday9);
+    expect(parseWeeklySchedule({ weekday: 2.5, time: "09:00" })).toEqual(monday9);
+  });
+
+  it("keeps a valid weekday with a bad time, and the reverse", () => {
+    expect(parseWeeklySchedule({ weekday: 3, time: "9am" })).toEqual({ weekday: 3, at: 9 * 60 });
+    expect(parseWeeklySchedule({ weekday: 4, time: "24:00" })).toEqual({ weekday: 4, at: 9 * 60 });
   });
 });
 

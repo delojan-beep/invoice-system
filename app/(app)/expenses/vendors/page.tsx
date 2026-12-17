@@ -31,7 +31,7 @@ export default async function VendorsPage() {
                   <span>{v.name}</span>
                   <span className="text-sm font-normal text-ink-600">
                     {v.category?.name ?? "No default category"}
-                    {v.expected_monthly ? " · monthly" : ""}
+                    {v.billing_cycle !== "none" ? ` · ${v.billing_cycle}` : ""}
                   </span>
                 </summary>
                 <div className="mt-4">
@@ -41,7 +41,7 @@ export default async function VendorsPage() {
                       name: v.name,
                       aliases: v.aliases,
                       categoryId: v.default_category_id,
-                      expectedMonthly: v.expected_monthly,
+                      billingCycle: v.billing_cycle,
                     }}
                     categories={categoryList}
                     submitLabel="Save vendor"

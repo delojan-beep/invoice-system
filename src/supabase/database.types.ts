@@ -573,14 +573,14 @@ isOneToOne: false
                   ]
                 },"vendors": {
                   Row: {
-                    "aliases": (string)[],"created_at": string,"default_category_id": string | null,"expected_monthly": boolean,"id": string,"name": string,"updated_at": string
+                    "aliases": (string)[],"billing_cycle": string,"created_at": string,"default_category_id": string | null,"expected_monthly": boolean,"id": string,"name": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "aliases"?: (string)[],"created_at"?: string,"default_category_id"?: string | null,"expected_monthly"?: boolean,"id"?: string,"name": string,"updated_at"?: string
+                    "aliases"?: (string)[],"billing_cycle"?: string,"created_at"?: string,"default_category_id"?: string | null,"expected_monthly"?: boolean,"id"?: string,"name": string,"updated_at"?: string
                   }
                   Update: {
-                    "aliases"?: (string)[],"created_at"?: string,"default_category_id"?: string | null,"expected_monthly"?: boolean,"id"?: string,"name"?: string,"updated_at"?: string
+                    "aliases"?: (string)[],"billing_cycle"?: string,"created_at"?: string,"default_category_id"?: string | null,"expected_monthly"?: boolean,"id"?: string,"name"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

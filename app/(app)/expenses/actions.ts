@@ -293,7 +293,7 @@ const vendorSchema = z.object({
   name: z.string().trim().min(1, "Enter the vendor name").max(120, "Keep the name under 120 characters"),
   aliases: z.string().max(1000, "Keep the names on statements under 1,000 characters").optional(),
   categoryId: z.union([z.uuid(), z.literal("")]).optional(),
-  expectedMonthly: z.string().optional(),
+  billingCycle: z.enum(["none", "monthly", "quarterly", "yearly"]),
 });
 
 export async function saveVendor(vendorId: string | null, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -309,7 +309,8 @@ export async function saveVendor(vendorId: string | null, _prev: FormState, form
     name: parsed.data.name,
     aliases,
     default_category_id: parsed.data.categoryId || null,
-    expected_monthly: parsed.data.expectedMonthly === "on",
+    billing_cycle: parsed.data.billingCycle,
+    expected_monthly: parsed.data.billingCycle === "monthly", // kept until the deprecated column is dropped
   };
 
   const supabase = await createClient();

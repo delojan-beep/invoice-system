@@ -9,7 +9,7 @@ export type VendorValues = {
   name: string;
   aliases: string[];
   categoryId: string | null;
-  expectedMonthly: boolean;
+  billingCycle: string; // none | monthly | quarterly | yearly
 };
 
 /** Create or edit a vendor: its name, the names that appear on bank statements, and its default category. */
@@ -45,10 +45,14 @@ export function VendorForm({
           <Input name="aliases" type="text" maxLength={1000} defaultValue={values?.aliases.join(", ") ?? ""} />
         </Label>
       </div>
-      <label className="flex min-h-11 items-center gap-3 text-base text-ink-800 sm:col-span-2">
-        <input type="checkbox" name="expectedMonthly" defaultChecked={values?.expectedMonthly ?? false} className="size-5 accent-brand-700" />
-        Expect a bill from this vendor every month
-      </label>
+      <Label text="Expected bill" hint="Used for the missing-bill email.">
+        <Select name="billingCycle" defaultValue={values?.billingCycle ?? "none"}>
+          <option value="none">Not expected</option>
+          <option value="monthly">Monthly</option>
+          <option value="quarterly">Quarterly</option>
+          <option value="yearly">Yearly</option>
+        </Select>
+      </Label>
       <div className="flex flex-col gap-2 sm:col-span-2">
         <div>
           <Btn type="submit" disabled={pending}>

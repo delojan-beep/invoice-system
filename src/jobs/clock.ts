@@ -65,6 +65,16 @@ export function isWeeklyDue(now: Date, timeZone: string, weekday: number, at: nu
   return today > weekday || (today === weekday && local.minutes >= at);
 }
 
+/**
+ * The missing-bill schedule from settings: {weekday: 1..7 (1 = Monday), time: "HH:MM"}.
+ * Anything invalid falls back to Monday 9:00.
+ */
+export function parseWeeklySchedule(value: unknown): { weekday: number; at: number } {
+  const v = value && typeof value === "object" ? (value as { weekday?: unknown; time?: unknown }) : {};
+  const weekday = typeof v.weekday === "number" && Number.isInteger(v.weekday) && v.weekday >= 1 && v.weekday <= 7 ? v.weekday : 1;
+  return { weekday, at: parseClock(v.time, "09:00") };
+}
+
 /** The local date of an instant, for "already sent today?" checks. */
 export function localDate(iso: string, timeZone: string) {
   return localTime(new Date(iso), timeZone).date;

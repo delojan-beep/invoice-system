@@ -320,7 +320,10 @@ const settingsSchema = z.object({
   wording_deadline_warning: z.string().max(1000),
   wording_overdue_alert: z.string().max(1000),
   wording_monthly_summary: z.string().max(1000),
+  wording_missing_bills: z.string().max(1000),
   bill_inbox_senders: z.string().max(2000, "Keep the sender list under 2,000 characters"),
+  missing_bills_weekday: z.coerce.number().int("Choose a day of the week").min(1, "Choose a day of the week").max(7, "Choose a day of the week"),
+  missing_bills_time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Missing-bill email time: HH:MM"),
 });
 
 export async function saveSettings(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -349,12 +352,14 @@ export async function saveSettings(_prev: FormState, formData: FormData): Promis
     base_currency: s.base_currency,
     wise_fee_payer: s.wise_fee_payer, // "" = not decided; the column is not null, so JSON null cannot be written
     company: { name: s.company_name, business_number: s.company_bn, address: s.company_address },
+    missing_bills_schedule: { weekday: s.missing_bills_weekday, time: s.missing_bills_time },
     email_wording: {
       status_update: s.wording_status_update.trim(),
       daily_summary: s.wording_daily_summary.trim(),
       deadline_warning: s.wording_deadline_warning.trim(),
       overdue_alert: s.wording_overdue_alert.trim(),
       monthly_summary: s.wording_monthly_summary.trim(),
+      missing_bills: s.wording_missing_bills.trim(),
     },
   };
 
