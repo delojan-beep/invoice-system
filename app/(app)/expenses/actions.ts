@@ -453,7 +453,9 @@ export async function commitBankImport(
     p_file_name: fileName.slice(0, 255),
     p_source: parsed.data[0].source,
     p_rows: payload,
-    p_mapping: mappingParsed.data,
+    // A PDF's columns come from the reader, not the bank's CSV, so they are not saved over the
+    // account's CSV mapping; the database keeps the saved mapping when this is null.
+    p_mapping: parsed.data[0].source === "pdf" ? null : mappingParsed.data,
   });
   if (error) return fail(error);
   refresh();
