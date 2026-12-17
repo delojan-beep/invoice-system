@@ -9,10 +9,12 @@ import {
   ingestInboundEmail,
   parseSenderEntries,
   senderAllowed,
+  senderVerdict,
   verifyWebhook,
   type AttachmentMeta,
   type IngestDeps,
   type InboxRowInsert,
+  type SenderAuthentication,
 } from "./inbound-email";
 
 // A Svix-style secret: "whsec_" + base64 key bytes.
@@ -118,6 +120,24 @@ describe("bareAddress and senderAllowed", () => {
 
   it("refuses everyone when the list is empty", () => {
     expect(senderAllowed("billing@telnyx.com", [])).toBe(false);
+  });
+});
+
+describe("senderVerdict", () => {
+  it.each<[string, SenderAuthentication | undefined, "verified" | "failed" | "unknown"]>([
+    ["dmarc passes", { dmarc: "pass", dkim: "fail", spf: "fail" }, "verified"],
+    ["dkim passes", { dmarc: "fail", dkim: "pass", spf: "fail" }, "verified"],
+    ["spf passes", { dmarc: "gray", dkim: "gray", spf: "pass" }, "verified"],
+    ["all fail", { dmarc: "fail", dkim: "fail", spf: "fail" }, "failed"],
+    ["gray and fail", { dmarc: "gray", dkim: "fail", spf: "gray" }, "failed"],
+    ["fields missing, the rest fail", { spf: "fail" }, "failed"],
+    ["no result at all", {}, "unknown"],
+    ["no authentication at all (older email)", null, "unknown"],
+    ["no authentication given", undefined, "unknown"],
+    ["a check could not be processed", { dmarc: "processing_failed", dkim: "fail", spf: "fail" }, "unknown"],
+    ["a check is unknown", { dmarc: "fail", dkim: "unknown", spf: "gray" }, "unknown"],
+  ])("%s", (_name, auth, expected) => {
+    expect(senderVerdict(auth)).toBe(expected);
   });
 });
 
@@ -244,6 +264,7 @@ describe("ingestInboundEmail", () => {
 
     expect(result).toEqual({
       outcome: "accepted",
+      verdict: "unknown",
       inboxIds: ["row-1", "row-2"],
       alreadyStored: 0,
       skippedType: 1,
@@ -290,8 +311,45 @@ describe("ingestInboundEmail", () => {
     const { deps, inserted } = fakeDeps({ storedKeys: vi.fn(async () => new Set([""])) });
     const result = await ingestInboundEmail(deps, EMAIL);
     expect(result).toMatchObject({ inboxIds: [], alreadyStored: 1 });
-    expect(deps.fetchContent).not.toHaveBeenCalled();
     expect(inserted).toHaveLength(0);
+  });
+
+  it("refuses an email whose sender authentication failed: no attachments, no rows, no files", async () => {
+    const { deps, inserted, stored } = fakeDeps({
+      listAttachments: vi.fn(async () => [PDF, PNG]),
+      fetchContent: vi.fn(async () => ({
+        text: "Total due 412.80 USD",
+        html: null,
+        authentication: { spf: "fail", dkim: "gray", dmarc: "fail" } as const,
+      })),
+    });
+    const result = await ingestInboundEmail(deps, EMAIL);
+    expect(result).toEqual({ outcome: "refused", sender: "billing@telnyx.com", reason: "sender-authentication", verdict: "failed" });
+    expect(deps.listAttachments).not.toHaveBeenCalled();
+    expect(deps.download).not.toHaveBeenCalled();
+    expect(deps.storedKeys).not.toHaveBeenCalled();
+    expect(stored).toHaveLength(0);
+    expect(inserted).toHaveLength(0);
+  });
+
+  it("proceeds when sender authentication is unknown (no authentication on the email)", async () => {
+    const { deps, inserted } = fakeDeps({
+      listAttachments: vi.fn(async () => [PDF]),
+      fetchContent: vi.fn(async () => ({ text: null, html: null, authentication: null })),
+    });
+    const result = await ingestInboundEmail(deps, EMAIL);
+    expect(result).toMatchObject({ outcome: "accepted", verdict: "unknown", inboxIds: ["row-1"] });
+    expect(inserted).toHaveLength(1);
+  });
+
+  it("proceeds and reports verified when sender authentication passes", async () => {
+    const { deps, inserted } = fakeDeps({
+      listAttachments: vi.fn(async () => [PDF]),
+      fetchContent: vi.fn(async () => ({ text: null, html: null, authentication: { spf: "fail", dkim: "pass", dmarc: "pass" } as const })),
+    });
+    const result = await ingestInboundEmail(deps, EMAIL);
+    expect(result).toMatchObject({ outcome: "accepted", verdict: "verified", inboxIds: ["row-1"] });
+    expect(inserted).toHaveLength(1);
   });
 
   it("removes the file when the insert reports a duplicate", async () => {
@@ -331,7 +389,7 @@ describe("ingestInboundEmail", () => {
       fetchContent: vi.fn(async () => ({ text: "  ", html: "<style>x</style>" })),
     });
     const result = await ingestInboundEmail(deps, EMAIL);
-    expect(result).toMatchObject({ outcome: "accepted", inboxIds: [], noContent: true });
+    expect(result).toMatchObject({ outcome: "accepted", verdict: "unknown", inboxIds: [], noContent: true });
     expect(inserted).toHaveLength(0);
   });
 });

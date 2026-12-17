@@ -6,7 +6,8 @@ import { readInboxItem } from "@/src/expenses/process-inbox";
 
 // Resend calls this when an email arrives at the bills address (webhook event email.received).
 // The signature is checked before anything else. A sender that is not on the allowlist is logged
-// and answered with 200 (so Resend does not retry); a failure to store is answered with 500 so it does.
+// and answered with 200 (so Resend does not retry); an email whose sender authentication failed is
+// refused the same way. A failure to store is answered with 500 so it does.
 export const maxDuration = 300; // Vercel Hobby maximum; reading a bill with Gemini can take over a minute.
 
 const emailReceived = z.object({
@@ -59,10 +60,24 @@ export async function POST(request: Request) {
       return Response.json({ ok: true, accepted: false });
     }
 
+    if (result.outcome === "refused") {
+      console.log(
+        JSON.stringify({
+          inbound: "refused",
+          sender: result.sender,
+          reason: result.reason,
+          verdict: result.verdict,
+          email_id: data.email_id,
+        }),
+      );
+      return Response.json({ ok: true, accepted: false });
+    }
+
     console.log(
       JSON.stringify({
         inbound: "accepted",
         email_id: data.email_id,
+        verdict: result.verdict,
         rows: result.inboxIds.length,
         body_row: result.bodyRow,
         already_stored: result.alreadyStored,

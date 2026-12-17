@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { inboxFilePath } from "@/src/domain/inbox";
-import { effectiveSenders, type IngestDeps } from "@/src/domain/inbound-email";
+import { effectiveSenders, type IngestDeps, type SenderAuthentication } from "@/src/domain/inbound-email";
 import { peopleWithRoles } from "@/src/jobs/data";
 import { createAdminClient } from "@/src/supabase/admin";
 
@@ -34,8 +34,10 @@ export function inboundEmailDeps(): IngestDeps {
     },
 
     async fetchContent(emailId) {
-      const email = await resend<{ text?: string | null; html?: string | null }>(`/emails/receiving/${emailId}`);
-      return { text: email.text ?? null, html: email.html ?? null };
+      const email = await resend<{ text?: string | null; html?: string | null; authentication?: SenderAuthentication }>(
+        `/emails/receiving/${emailId}`,
+      );
+      return { text: email.text ?? null, html: email.html ?? null, authentication: email.authentication ?? null };
     },
 
     async listAttachments(emailId) {
