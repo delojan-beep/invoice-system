@@ -132,40 +132,47 @@ describe("monthlySummary", () => {
 describe("missingBills", () => {
   const base = {
     recipientName: "Casey",
-    month: "2026-11",
-    vendors: [{ name: "Telnyx" }],
+    vendors: [{ name: "Telnyx", windowLabel: "November 2026" }],
     charges: [{ date: "Dec 1, 2026", description: "Wise <b>&</b> Co", amount: "CA$ 50.00" }],
     link: "http://x/expenses",
   };
 
   it("counts both parts in the subject, with singular and plural right", () => {
     expect(missingBills(base).subject).toBe("Missing bills: 1 vendor, 1 charge");
-    expect(missingBills({ ...base, vendors: [{ name: "A" }, { name: "B" }], charges: [...base.charges, ...base.charges] }).subject).toBe(
-      "Missing bills: 2 vendors, 2 charges",
-    );
+    expect(
+      missingBills({ ...base, vendors: [base.vendors[0], base.vendors[0]], charges: [...base.charges, ...base.charges] }).subject,
+    ).toBe("Missing bills: 2 vendors, 2 charges");
   });
 
   it("omits a part that is empty from the subject and the body", () => {
     const onlyCharges = missingBills({ ...base, vendors: [] });
     expect(onlyCharges.subject).toBe("Missing bills: 1 charge");
-    expect(onlyCharges.html).not.toContain("Expected monthly bills missing");
-    expect(onlyCharges.text).not.toContain("Expected monthly bills missing");
+    expect(onlyCharges.html).not.toContain("Expected bills missing");
+    expect(onlyCharges.text).not.toContain("Expected bills missing");
 
     const onlyVendors = missingBills({ ...base, charges: [] });
     expect(onlyVendors.subject).toBe("Missing bills: 1 vendor");
     expect(onlyVendors.html).not.toContain("Bank charges without a bill");
   });
 
-  it("shows both sections with the month in words", () => {
-    const email = missingBills({ ...base, vendors: [{ name: "Telnyx" }, { name: "Meta" }] });
-    expect(email.html).toContain("Expected monthly bills missing for November 2026 (2)");
+  it("lists each vendor with the period its bill is missing from", () => {
+    const email = missingBills({
+      ...base,
+      vendors: [
+        { name: "Telnyx", windowLabel: "November 2026" },
+        { name: "Domain", windowLabel: "Dec 2025 – Nov 2026" },
+      ],
+    });
+    expect(email.html).toContain("Expected bills missing (2)");
+    expect(email.html).toContain("Telnyx — no bill dated in November 2026");
+    expect(email.html).toContain("Domain — no bill dated in Dec 2025 – Nov 2026");
     expect(email.html).toContain("Bank charges without a bill (1)");
-    expect(email.text).toContain("- Telnyx\n- Meta");
+    expect(email.text).toContain("- Telnyx — no bill dated in November 2026\n- Domain — no bill dated in Dec 2025 – Nov 2026");
     expect(email.text).toContain("- Dec 1, 2026 · Wise <b>&</b> Co · CA$ 50.00");
   });
 
   it("escapes vendor names and charge descriptions and links to Reconcile", () => {
-    const email = missingBills({ ...base, vendors: [{ name: "<b>Ven & Co</b>" }] });
+    const email = missingBills({ ...base, vendors: [{ name: "<b>Ven & Co</b>", windowLabel: "November 2026" }] });
     expect(email.html).toContain("&lt;b&gt;Ven &amp; Co&lt;/b&gt;");
     expect(email.html).not.toContain("<b>Ven");
     expect(email.html).toContain("Wise &lt;b&gt;&amp;&lt;/b&gt; Co");

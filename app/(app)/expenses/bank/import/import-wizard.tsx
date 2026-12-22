@@ -10,16 +10,19 @@ import {
   mappingProblems,
   type ColumnMapping,
 } from "@/src/domain/bank-import/mapping";
-import { DATE_FORMATS, type ImportResult, type RawTable } from "@/src/domain/bank-import/types";
+import { DATE_FORMATS, type ImportResult, type ImportSource, type RawTable } from "@/src/domain/bank-import/types";
 import { formatMoney, type CurrencyInfo } from "@/src/domain/money";
 import { Btn, Input, Label, Message, Select } from "@/src/ui/controls";
 import { commitBankImport, previewBankImport, type ImportCounts } from "../../actions";
+import { readStatementPdf } from "./pdf-actions";
 
-// Steps: choose the account and file, map the columns, preview, import. The file is read and
-// parsed in the browser; only the normalised rows go to the server, which counts duplicates and
-// flags employee payouts before anything is written.
+// Steps: choose the account and file, map the columns, preview, import. A CSV is read and
+// parsed in the browser. A PDF statement is read by Gemini on the server and comes back as a table
+// with the mapping filled in; either way only the normalised rows go to the server, which counts
+// duplicates and flags employee payouts before anything is written.
 
 const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_PDF_BYTES = 3.5 * 1024 * 1024;
 const PREVIEW_ROWS = 20;
 
 type Account = { id: string; name: string; currencyCode: string; csvMapping: unknown };
@@ -42,6 +45,8 @@ export function ImportWizard({
   const [table, setTable] = useState<RawTable | null>(null);
   const [mapping, setMapping] = useState<ColumnMapping>(EMPTY_MAPPING);
   const [amountMode, setAmountMode] = useState<"single" | "split">("single");
+  const [source, setSource] = useState<ImportSource>("csv");
+  const [reading, setReading] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [counts, setCounts] = useState<ImportCounts | null>(null);
   const [error, setError] = useState<string>();
@@ -62,9 +67,10 @@ export function ImportWizard({
     setError(undefined);
     setMessage(undefined);
     if (!account) return setError("Choose the bank account first.");
+    if (isPdf(file)) return readPdf(file);
     if (file.size > MAX_BYTES) return setError("That file is over 5 MB. Split the statement by date and import each part.");
     if (!/\.(csv|txt)$/i.test(file.name) && !file.type.includes("csv") && !file.type.startsWith("text/")) {
-      return setError("Upload a CSV file exported from your bank.");
+      return setError("Upload a CSV or PDF bank statement.");
     }
 
     const records = parseCsv(await file.text());
@@ -79,9 +85,34 @@ export function ImportWizard({
     setAmountMode(start.moneyOut || start.moneyIn ? "split" : "single");
 
     setFileName(file.name);
+    setSource("csv");
     setTable(next);
     setMapping({ ...EMPTY_MAPPING, ...start });
     setStep("map");
+  }
+
+  // The statement is read on the server. The result is shown like a CSV: the person checks the mapping and rows.
+  async function readPdf(file: File) {
+    if (file.size > MAX_PDF_BYTES) return setError("That PDF is over 3.5 MB. Split the statement by date, or upload a CSV.");
+
+    setReading(true);
+    try {
+      const data = new FormData();
+      data.append("file", file);
+      const response = await readStatementPdf(data);
+      if ("error" in response) return setError(response.error);
+
+      setAmountMode("single");
+      setFileName(file.name);
+      setSource("pdf");
+      setTable(response.table);
+      setMapping({ ...EMPTY_MAPPING, ...response.mapping });
+      setStep("map");
+    } catch {
+      setError("The statement couldn't be read. Try again, or upload a CSV.");
+    } finally {
+      setReading(false);
+    }
   }
 
   function update<K extends keyof ColumnMapping>(key: K, value: ColumnMapping[K]) {
@@ -99,7 +130,7 @@ export function ImportWizard({
 
   function goToPreview() {
     if (!table) return;
-    const mapped = mapRows(table, mapping, ctx);
+    const mapped = mapRows(table, mapping, ctx, source);
     setResult(mapped);
     setError(undefined);
     setMessage(undefined);
@@ -157,17 +188,25 @@ export function ImportWizard({
               ))}
             </Select>
           </Label>
-          <Label text="Statement (CSV, up to 5 MB)" hint="Export it from your bank as CSV. Any column layout works; you map the columns next.">
+          <Label
+            text="Statement (CSV up to 5 MB, or PDF up to 3.5 MB)"
+            hint="CSV from your bank, or a PDF statement. PDFs are read automatically — check the rows before importing."
+          >
             <Input
               type="file"
-              accept=".csv,text/csv"
-              disabled={!accountId || pending}
+              accept=".csv,text/csv,.pdf,application/pdf"
+              disabled={!accountId || pending || reading}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) void readFile(file);
               }}
             />
           </Label>
+          {reading && (
+            <p aria-live="polite" className="text-base text-ink-700">
+              Reading the statement…
+            </p>
+          )}
           {!accountId && <p className="text-sm text-ink-600">Choose the account first.</p>}
           <Message error={error} />
         </div>
@@ -176,7 +215,10 @@ export function ImportWizard({
       {step === "map" && table && (
         <div className="flex flex-col gap-5 rounded-xl border border-ink-200 bg-surface p-4 sm:p-6">
           <p className="text-base text-ink-700">
-            {fileName} · {table.rows.length} rows. Mapping is saved for {account?.name} when you import.
+            {fileName} · {table.rows.length} rows.{" "}
+            {source === "pdf"
+              ? "Read from the PDF; check the columns and the preview before importing."
+              : `Mapping is saved for ${account?.name} when you import.`}
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <ColumnSelect label="Date" value={mapping.date} headers={headers} required onChange={(v) => update("date", v ?? "")} />
@@ -325,6 +367,10 @@ export function ImportWizard({
       )}
     </div>
   );
+}
+
+function isPdf(file: File) {
+  return /\.pdf$/i.test(file.name) || file.type === "application/pdf";
 }
 
 function ColumnSelect({

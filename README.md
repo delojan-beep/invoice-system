@@ -94,7 +94,20 @@ Bills sent to a Resend address are read and appear under **Expenses → Inbox**.
 3. In Vercel, set `RESEND_WEBHOOK_SECRET` to that secret (and keep `RESEND_API_KEY`, which the route uses to fetch the email and its attachments). Redeploy.
 4. In **Settings → Bills by email**, list the senders allowed to send bills, one address or `@domain` per line. Leave it empty to allow the accounts and admin users.
 
-Requests without a valid Resend signature get 401 and nothing is stored. Mail from senders not on the list is logged and dropped.
+Requests without a valid Resend signature get 401 and nothing is stored. Mail from senders not on the list is logged and dropped, and mail failing SPF, DKIM and DMARC is refused.
+
+## Telnyx invoices
+
+The `telnyx_invoices` job imports Telnyx invoices into **Expenses → Inbox**. Setup:
+
+1. In the Telnyx portal, create an API key.
+2. In Vercel, set `TELNYX_API_KEY` to that key and redeploy. Without it the job is skipped.
+
+New invoices appear in the Inbox within about 15 minutes, at most two per run. Amounts are read from the PDF, so each one still needs checking and creating like any other bill. To bring in older invoices, set `TELNYX_IMPORT_FROM` (`YYYY-MM-DD`): invoices whose period ends on or after that date are imported. Without it, only invoices from last month onwards are imported.
+
+## PDF bank statements
+
+**Expenses → Bank → Import** also takes a PDF statement (up to 3.5 MB). Gemini reads its transaction rows, which need `GEMINI_API_KEY` (the same key as bills by email). Without the key, upload a CSV instead. The rows are shown with their column mapping and preview, like a CSV, and nothing is imported until you check them and press Import.
 
 ## Launch checklist
 

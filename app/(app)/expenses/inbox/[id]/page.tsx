@@ -46,6 +46,7 @@ export default async function InboxItemPage({ params }: PageProps<"/expenses/inb
             {item.email_subject ? ` · Subject: ${item.email_subject}` : ""}
           </p>
         )}
+        {item.source === "api" && <p className="text-base text-ink-600">From Telnyx (automatic)</p>}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">

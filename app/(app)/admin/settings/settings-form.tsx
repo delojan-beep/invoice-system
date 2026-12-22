@@ -21,8 +21,19 @@ export type SettingsValues = {
   companyAddress: string;
   wording: Record<string, string>;
   billInboxSenders: string[];
+  missingBillsWeekday: number; // ISO: 1 = Monday ... 7 = Sunday
+  missingBillsTime: string;
 };
 
+const WEEKDAYS: [number, string][] = [
+  [1, "Monday"],
+  [2, "Tuesday"],
+  [3, "Wednesday"],
+  [4, "Thursday"],
+  [5, "Friday"],
+  [6, "Saturday"],
+  [7, "Sunday"],
+];
 
 const WORDING: [string, string][] = [
   ["status_update", "Status emails to employees"],
@@ -30,6 +41,7 @@ const WORDING: [string, string][] = [
   ["deadline_warning", "Review deadline warning"],
   ["overdue_alert", "Overdue alert to accounts"],
   ["monthly_summary", "Monthly summary"],
+  ["missing_bills", "Missing-bill email"],
 ];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -143,6 +155,24 @@ export function SettingsForm({
         <Label text="Company address">
           <Textarea name="company_address" rows={3} defaultValue={initial.companyAddress} maxLength={500} />
         </Label>
+      </Section>
+
+      <Section title="Missing-bill email">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Label text="Send on">
+            <Select name="missing_bills_weekday" defaultValue={String(initial.missingBillsWeekday)}>
+              {WEEKDAYS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Label>
+          <Label text="Time">
+            <Input name="missing_bills_time" type="time" defaultValue={initial.missingBillsTime} required />
+          </Label>
+        </div>
+        <p className="text-base text-ink-600">Sent to accounts users in their own timezone. No email when nothing is missing.</p>
       </Section>
 
       <Section title="Bills by email">

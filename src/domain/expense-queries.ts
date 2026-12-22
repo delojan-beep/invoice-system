@@ -2,7 +2,7 @@ import "server-only";
 import { createClient } from "@/src/supabase/server";
 import { suggestBills, type MatchBill, type MatchCharge, type Suggestion } from "./bank-import/matching";
 import { monthRange, type BillStatus } from "./expenses";
-import { missingExpectedVendors } from "./missing-bills";
+import { billsReadFrom, missingExpectedVendors } from "./missing-bills";
 import { listCurrencies } from "./staff-queries";
 
 // Reads for the Expenses pages. They run with the viewer's own session, so row-level security
@@ -200,25 +200,37 @@ export async function loadReconcile(filters: { account?: string; month?: string 
   };
 }
 
-/** Vendors ticked "expected monthly" with no bill dated in `month` ("2026-11"). */
+/** Vendors with a billing cycle that have no bill in their window ending in `month` ("2026-11"). */
 export async function listMissingVendors(month: string) {
   const range = monthRange(month);
   if (!range) return [];
   const supabase = await createClient();
-  const [{ data: vendors, error: vendorError }, { data: bills, error: billError }] = await Promise.all([
-    supabase.from("vendors").select("id, name, expected_monthly, created_at").eq("expected_monthly", true),
-    supabase.from("bills").select("vendor_id, bill_date, status").gte("bill_date", range.from).lte("bill_date", range.to),
-  ]);
-  if (vendorError) throw vendorError;
-  if (billError) throw billError;
-  return missingExpectedVendors({ vendors, bills, month });
+  const vendorRead = await supabase.from("vendors").select("id, name, billing_cycle, created_at").neq("billing_cycle", "none");
+  if (vendorRead.error) throw vendorRead.error;
+
+  // Bills for the widest window (12 months back) are read in pages, so no vendor's window is cut short.
+  const bills = [];
+  for (let from = 0; ; from += 1000) {
+    const page = await supabase
+      .from("bills")
+      .select("vendor_id, bill_date, status")
+      .gte("bill_date", billsReadFrom(month))
+      .lte("bill_date", range.to)
+      .order("bill_date")
+      .order("id")
+      .range(from, from + 999);
+    if (page.error) throw page.error;
+    bills.push(...page.data);
+    if (page.data.length < 1000) break;
+  }
+  return missingExpectedVendors({ vendors: vendorRead.data, bills, month });
 }
 
 export async function listVendors() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("vendors")
-    .select("id, name, aliases, expected_monthly, default_category_id, category:expense_categories(name)")
+    .select("id, name, aliases, billing_cycle, default_category_id, category:expense_categories(name)")
     .order("name");
   if (error) throw error;
   return data;

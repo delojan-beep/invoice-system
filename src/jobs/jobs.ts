@@ -2,7 +2,7 @@ import "server-only";
 import { monthRange } from "@/src/domain/expenses";
 import { formatDate, formatMonth } from "@/src/domain/format";
 import { isOverdue } from "@/src/domain/invoice";
-import { addDays, chargesNeedingBill, isoWeekKey, missingExpectedVendors, previousMonth } from "@/src/domain/missing-bills";
+import { addDays, billsReadFrom, chargesNeedingBill, isoWeekKey, missingExpectedVendors, previousMonth } from "@/src/domain/missing-bills";
 import { formatMoney } from "@/src/domain/money";
 import { sendOnce } from "@/src/email/notify";
 import { dailySummary, deadlineWarning, missingBills, monthlySummary, overdueAlert, withNote } from "@/src/email/templates";
@@ -10,8 +10,10 @@ import type { Attachment } from "@/src/email/transport";
 import { loadInvoicePdfData } from "@/src/pdf/invoice-data";
 import { renderInvoicePdf } from "@/src/pdf/invoice-pdf";
 import { retryStaleReads } from "@/src/expenses/process-inbox";
+import { telnyxDeps } from "@/src/expenses/telnyx";
+import { runTelnyxImport } from "@/src/domain/telnyx";
 import { createAdminClient } from "@/src/supabase/admin";
-import { isDailyDue, isMonthlyDue, isWeeklyDue, localTime, parseClock } from "./clock";
+import { isDailyDue, isMonthlyDue, isWeeklyDue, localTime, parseClock, parseWeeklySchedule } from "./clock";
 import { appUrl, getSettings, INVOICE_FIELDS, peopleWithRoles, toRow, type AppRole } from "./data";
 import { fetchRates } from "./rates";
 import { exportToSheet } from "./sheet";
@@ -193,19 +195,20 @@ export async function monthlySummaries(now: Date): Promise<string> {
 }
 
 /**
- * Weekly, from Monday 9:00 in each accounts person's timezone: vendors expected to bill
- * monthly that did not bill last month, and bank charges older than a week with no bill.
+ * Weekly, on the schedule in settings (default Monday 9:00) in each accounts person's timezone: vendors
+ * with a billing cycle that have no bill in their window, and bank charges older than a week with no bill.
  * The ISO week is the claim period, so a late or repeated run sends one email at most.
  */
 export async function missingBillAlerts(now: Date): Promise<string> {
-  const due = (await peopleWithRoles(["accounts"])).filter((p) => isWeeklyDue(now, p.timezone, 1, 9 * 60));
+  const settings = await getSettings();
+  const schedule = parseWeeklySchedule(settings.missing_bills_schedule);
+  const due = (await peopleWithRoles(["accounts"])).filter((p) => isWeeklyDue(now, p.timezone, schedule.weekday, schedule.at));
   if (due.length === 0) return "not due";
 
   const supabase = createAdminClient();
-  const settings = await getSettings();
   // Read once for everyone due this run; only the bills and charges depend on each person's date.
   const [vendorRead, currencyRead] = await Promise.all([
-    supabase.from("vendors").select("id, name, expected_monthly, created_at"),
+    supabase.from("vendors").select("id, name, billing_cycle, created_at").neq("billing_cycle", "none"),
     supabase.from("currencies").select("code, symbol, decimal_places"),
   ]);
   if (vendorRead.error) throw vendorRead.error;
@@ -219,12 +222,21 @@ export async function missingBillAlerts(now: Date): Promise<string> {
     const period = isoWeekKey(local.date);
     const range = monthRange(month)!;
 
-    const billRead = await supabase
-      .from("bills")
-      .select("vendor_id, bill_date, status")
-      .gte("bill_date", range.from)
-      .lte("bill_date", range.to);
-    if (billRead.error) throw billRead.error;
+    // Bills for the widest window (12 months back) are read in pages, like charges, so no vendor's window is cut short.
+    const billRows = [];
+    for (let from = 0; ; from += 1000) {
+      const page = await supabase
+        .from("bills")
+        .select("vendor_id, bill_date, status")
+        .gte("bill_date", billsReadFrom(month))
+        .lte("bill_date", range.to)
+        .order("bill_date")
+        .order("id")
+        .range(from, from + 999);
+      if (page.error) throw page.error;
+      billRows.push(...page.data);
+      if (page.data.length < 1000) break;
+    }
 
     // Supabase returns at most 1,000 rows per query, so charges are read in pages and their matches are
     // read for just those charges; otherwise matches past the cap would make paid charges look unbilled.
@@ -256,7 +268,7 @@ export async function missingBillAlerts(now: Date): Promise<string> {
       }
     }
 
-    const vendors = missingExpectedVendors({ vendors: vendorRead.data, bills: billRead.data, month });
+    const vendors = missingExpectedVendors({ vendors: vendorRead.data, bills: billRows, month });
     const charges = chargesNeedingBill({
       charges: chargeRows.map((c) => ({ ...c, matchedMinor: matchedByCharge.get(c.id) ?? 0 })),
       today: local.date,
@@ -270,7 +282,6 @@ export async function missingBillAlerts(now: Date): Promise<string> {
         to: person.email,
         ...withNote(missingBills({
           recipientName: person.name,
-          month,
           vendors,
           charges: charges.map((c) => {
             const currency = currencies.get(c.currencyCode);
@@ -305,6 +316,16 @@ async function invoicePdfs(invoiceIds: string[], timeZone: string): Promise<Atta
   return files;
 }
 
+/** Telnyx invoices into the bills inbox: up to two new ones per run. Skipped when TELNYX_API_KEY is not set. */
+export async function telnyxInvoices(now: Date): Promise<string> {
+  return runTelnyxImport({
+    apiKey: process.env.TELNYX_API_KEY,
+    importFromEnv: process.env.TELNYX_IMPORT_FROM,
+    today: now,
+    deps: telnyxDeps,
+  });
+}
+
 /** Runs every job; one failing job does not stop the others. */
 export async function runJobs(now: Date): Promise<JobResult[]> {
   const jobs: [string, () => Promise<string>][] = [
@@ -317,6 +338,7 @@ export async function runJobs(now: Date): Promise<JobResult[]> {
     ["missing_bills", () => missingBillAlerts(now)],
     ["sheet_backup", () => exportToSheet(now)],
     ["bill_inbox_reads", () => retryStaleReads(now)],
+    ["telnyx_invoices", () => telnyxInvoices(now)],
   ];
   const results: JobResult[] = [];
   for (const [job, run] of jobs) {

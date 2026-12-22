@@ -1,8 +1,6 @@
 // Email wording. Every value that comes from people (names, descriptions,
 // comments) is escaped before it goes into HTML.
 
-import { formatMonth } from "@/src/domain/format";
-
 export function escapeHtml(value: string) {
   return value
     .replace(/&/g, "&amp;")
@@ -244,13 +242,11 @@ export function monthlySummary(args: { recipientName: string; month: string; row
 
 export function missingBills(args: {
   recipientName: string;
-  month: string; // "2026-11"
-  vendors: { name: string }[];
+  vendors: { name: string; windowLabel: string }[]; // windowLabel: "November 2026", "Sep – Nov 2026"
   charges: { date: string; description: string; amount: string }[]; // date and amount already formatted
   link: string;
 }): Rendered {
   const { recipientName, vendors, charges, link } = args;
-  const monthLabel = formatMonth(`${args.month}-01`);
   const parts = [
     vendors.length ? `${vendors.length} vendor${vendors.length === 1 ? "" : "s"}` : "",
     charges.length ? `${charges.length} charge${charges.length === 1 ? "" : "s"}` : "",
@@ -265,9 +261,9 @@ export function missingBills(args: {
   const sections: { title: string; html: string; text: string }[] = [];
   if (vendors.length) {
     sections.push({
-      title: `Expected monthly bills missing for ${monthLabel} (${vendors.length})`,
-      html: `<ul style="margin:8px 0 16px;padding-left:20px;font-size:14px">${vendors.map((v) => `<li style="margin:4px 0">${e(v.name)}</li>`).join("")}</ul>`,
-      text: vendors.map((v) => `- ${v.name}`).join("\n"),
+      title: `Expected bills missing (${vendors.length})`,
+      html: `<ul style="margin:8px 0 16px;padding-left:20px;font-size:14px">${vendors.map((v) => `<li style="margin:4px 0">${e(v.name)} — no bill dated in ${e(v.windowLabel)}</li>`).join("")}</ul>`,
+      text: vendors.map((v) => `- ${v.name} — no bill dated in ${v.windowLabel}`).join("\n"),
     });
   }
   if (charges.length) {
@@ -288,7 +284,7 @@ export function missingBills(args: {
   return {
     subject,
     html: layout(subject, `<p>Hi ${e(recipientName)},</p><p>These need a bill or a reason before month-end.</p>${html}${button(link, "Open Reconcile")}`,
-      "You get this on Monday mornings while bills are missing."),
+      "You get this weekly while bills are missing."),
     text: `Hi ${recipientName},\n\nThese need a bill or a reason before month-end.\n\n${text}\n\nOpen Reconcile: ${link}\n`,
   };
 }

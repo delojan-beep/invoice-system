@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAccess } from "@/src/auth/dal";
 import { BILL_STATUS_LABELS } from "@/src/domain/expenses";
 import { listMissingVendors, loadReconcile, listBankAccounts } from "@/src/domain/expense-queries";
-import { formatDate, formatMonth } from "@/src/domain/format";
+import { formatDate } from "@/src/domain/format";
 import { previousMonth } from "@/src/domain/missing-bills";
 import { formatMoney } from "@/src/domain/money";
 import { listCurrencies } from "@/src/domain/staff-queries";
@@ -74,13 +74,14 @@ export default async function ReconcilePage({ searchParams }: PageProps<"/expens
       {missingVendors.length > 0 && (
         <Card title="Bills expected but missing">
           <div className="flex flex-col gap-3">
-            <p className="text-base text-ink-700">No bill dated in {formatMonth(`${missingMonth}-01`)} yet.</p>
+            <p className="text-base text-ink-700">No bill yet for the period shown.</p>
             <ul className="flex flex-col divide-y divide-ink-100">
               {missingVendors.map((v) => (
                 <li key={v.id} className="py-1 first:pt-0 last:pb-0">
                   <Link href={`/expenses/bills?vendor=${v.id}`} className="inline-flex min-h-11 items-center font-medium text-brand-700 hover:underline">
                     {v.name}
                   </Link>
+                  <span className="text-base text-ink-700"> — no bill dated in {v.windowLabel}</span>
                 </li>
               ))}
             </ul>

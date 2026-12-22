@@ -65,6 +65,30 @@ export function senderAllowed(from: string, allowed: string[]): boolean {
   return allowed.some((entry) => (entry.startsWith("@") ? address.endsWith(entry) : address === entry));
 }
 
+/** One SPF, DKIM or DMARC result as Resend's receiving server reports it. */
+export type AuthResult = "pass" | "fail" | "gray" | "processing_failed" | "unknown";
+
+/** Resend's "authentication" on a received email. Null for emails received before the field existed. */
+export type SenderAuthentication = { spf?: AuthResult; dkim?: AuthResult; dmarc?: AuthResult } | null;
+
+export type SenderVerdict = "verified" | "failed" | "unknown";
+
+/**
+ * What the receiving server said about the sender. Verified if any of DMARC, DKIM or SPF passed.
+ * Failed if the result is an object, none passed, and none is indeterminate (processing_failed or
+ * unknown): only fail, gray or missing. Anything else (no authentication, indeterminate values) is unknown.
+ */
+export function senderVerdict(auth: SenderAuthentication | undefined): SenderVerdict {
+  if (!auth) return "unknown";
+  const results = [auth.dmarc, auth.dkim, auth.spf];
+  if (results.includes("pass")) return "verified";
+  // With no result at all there is nothing to judge, so it is not counted as a failure.
+  if (results.every((r) => r === undefined || r === null)) return "unknown";
+  const indeterminate = results.some((r) => r === "processing_failed" || r === "unknown");
+  if (!indeterminate) return "failed";
+  return "unknown";
+}
+
 const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DOMAIN = /^@[^\s@]+\.[^\s@]+$/;
 
@@ -171,8 +195,8 @@ export type InboxRowInsert = {
 /** Every outside call the ingest flow needs. The route supplies the real ones; tests supply fakes. */
 export type IngestDeps = {
   allowedSenders(): Promise<string[]>;
-  /** Plain text and HTML of the received email (Resend "retrieve received email"). */
-  fetchContent(emailId: string): Promise<{ text: string | null; html: string | null }>;
+  /** Plain text, HTML and sender authentication of the received email (Resend "retrieve received email"). */
+  fetchContent(emailId: string): Promise<{ text: string | null; html: string | null; authentication?: SenderAuthentication }>;
   /** Attachment metadata with a short-lived download_url (Resend "list received email attachments"). */
   listAttachments(emailId: string): Promise<AttachmentMeta[]>;
   download(url: string): Promise<Uint8Array>;
@@ -187,8 +211,10 @@ export type IngestDeps = {
 
 export type IngestResult =
   | { outcome: "rejected"; sender: string }
+  | { outcome: "refused"; sender: string; reason: "sender-authentication"; verdict: "failed" }
   | {
       outcome: "accepted";
+      verdict: "verified" | "unknown";
       inboxIds: string[];
       alreadyStored: number;
       skippedType: number;
@@ -199,13 +225,19 @@ export type IngestResult =
 
 /**
  * Turns one received email into inbox rows: one per usable attachment, or one from the body
- * when there is no usable attachment. A sender not on the allowlist creates nothing. Rows that
+ * when there is no usable attachment. A sender not on the allowlist creates nothing, and neither
+ * does an email whose sender authentication failed (SPF, DKIM and DMARC). Rows that
  * already exist are skipped, so a re-delivered email is harmless. Any failure is thrown after
  * removing the file of the row being written, so the caller can answer 500 and Resend retries.
  */
 export async function ingestInboundEmail(deps: IngestDeps, email: InboundEmail): Promise<IngestResult> {
   const sender = bareAddress(email.from);
   if (!senderAllowed(sender, await deps.allowedSenders())) return { outcome: "rejected", sender };
+
+  // Retrieved before anything is read from or written to storage, so a refused email leaves no trace.
+  const content = await deps.fetchContent(email.emailId);
+  const verdict = senderVerdict(content.authentication);
+  if (verdict === "failed") return { outcome: "refused", sender, reason: "sender-authentication", verdict };
 
   const base = {
     source: "email" as const,
@@ -267,7 +299,6 @@ export async function ingestInboundEmail(deps: IngestDeps, email: InboundEmail):
     if (stored.has("")) {
       alreadyStored++;
     } else {
-      const content = await deps.fetchContent(email.emailId);
       const text = bodyText(content.text, content.html);
       if (text) {
         const row = await deps.insertRow({ ...base, email_text: text, file_name: null, storage_path: null });
@@ -281,5 +312,14 @@ export async function ingestInboundEmail(deps: IngestDeps, email: InboundEmail):
     }
   }
 
-  return { outcome: "accepted", inboxIds, alreadyStored, skippedType, skippedSize, bodyRow, noContent };
+  return {
+    outcome: "accepted",
+    verdict: verdict === "verified" ? "verified" : "unknown",
+    inboxIds,
+    alreadyStored,
+    skippedType,
+    skippedSize,
+    bodyRow,
+    noContent,
+  };
 }

@@ -27,7 +27,7 @@ export default async function InboxPage() {
           </Link>
         </div>
         <p className="text-base text-ink-600">
-          Bills read from an upload. Check each one, then create the bill.
+          Bills uploaded, emailed in, or fetched from Telnyx. Check each one, then create the bill.
         </p>
       </div>
 
@@ -57,6 +57,7 @@ export default async function InboxPage() {
                     <p className="text-sm text-ink-600">
                       {formatDate(item.created_at, "UTC")}
                       {item.source === "email" && item.email_from ? `From ${item.email_from}` : ""}
+                      {item.source === "api" ? " · From Telnyx (automatic)" : ""}
                       {item.source === "email" && item.email_subject ? ` · ${item.email_subject}` : ""}
                       {item.file_name && item.vendor_name ? ` · ${item.file_name}` : ""}
                     </p>
