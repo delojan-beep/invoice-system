@@ -673,7 +673,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "app_role": "employee"|"approver"|"accounts"|"admin","bill_inbox_source": "upload"|"email","bill_inbox_status": "reading"|"ready"|"failed"|"confirmed"|"discarded","bill_status": "unpaid"|"paid"|"void","invoice_status": "draft"|"submitted"|"approved"|"rejected"|"paid","paid_marker": "approver"|"employee","user_status": "active"|"inactive","wise_fee_payer": "company"|"deducted"
+            "app_role": "employee"|"approver"|"accounts"|"admin","bill_inbox_source": "upload"|"email"|"api","bill_inbox_status": "reading"|"ready"|"failed"|"confirmed"|"discarded","bill_status": "unpaid"|"paid"|"void","invoice_status": "draft"|"submitted"|"approved"|"rejected"|"paid","paid_marker": "approver"|"employee","user_status": "active"|"inactive","wise_fee_payer": "company"|"deducted"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -789,7 +789,7 @@ export type CompositeTypes<
 export const Constants = {
   "public": {
           Enums: {
-            "app_role": ["employee", "approver", "accounts", "admin"],"bill_inbox_source": ["upload", "email"],"bill_inbox_status": ["reading", "ready", "failed", "confirmed", "discarded"],"bill_status": ["unpaid", "paid", "void"],"invoice_status": ["draft", "submitted", "approved", "rejected", "paid"],"paid_marker": ["approver", "employee"],"user_status": ["active", "inactive"],"wise_fee_payer": ["company", "deducted"]
+            "app_role": ["employee", "approver", "accounts", "admin"],"bill_inbox_source": ["upload", "email", "api"],"bill_inbox_status": ["reading", "ready", "failed", "confirmed", "discarded"],"bill_status": ["unpaid", "paid", "void"],"invoice_status": ["draft", "submitted", "approved", "rejected", "paid"],"paid_marker": ["approver", "employee"],"user_status": ["active", "inactive"],"wise_fee_payer": ["company", "deducted"]
           }
         }
 } as const

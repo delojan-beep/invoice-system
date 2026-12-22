@@ -10,6 +10,8 @@ import type { Attachment } from "@/src/email/transport";
 import { loadInvoicePdfData } from "@/src/pdf/invoice-data";
 import { renderInvoicePdf } from "@/src/pdf/invoice-pdf";
 import { retryStaleReads } from "@/src/expenses/process-inbox";
+import { telnyxDeps } from "@/src/expenses/telnyx";
+import { runTelnyxImport } from "@/src/domain/telnyx";
 import { createAdminClient } from "@/src/supabase/admin";
 import { isDailyDue, isMonthlyDue, isWeeklyDue, localTime, parseClock, parseWeeklySchedule } from "./clock";
 import { appUrl, getSettings, INVOICE_FIELDS, peopleWithRoles, toRow, type AppRole } from "./data";
@@ -314,6 +316,16 @@ async function invoicePdfs(invoiceIds: string[], timeZone: string): Promise<Atta
   return files;
 }
 
+/** Telnyx invoices into the bills inbox: up to two new ones per run. Skipped when TELNYX_API_KEY is not set. */
+export async function telnyxInvoices(now: Date): Promise<string> {
+  return runTelnyxImport({
+    apiKey: process.env.TELNYX_API_KEY,
+    importFromEnv: process.env.TELNYX_IMPORT_FROM,
+    today: now,
+    deps: telnyxDeps,
+  });
+}
+
 /** Runs every job; one failing job does not stop the others. */
 export async function runJobs(now: Date): Promise<JobResult[]> {
   const jobs: [string, () => Promise<string>][] = [
@@ -326,6 +338,7 @@ export async function runJobs(now: Date): Promise<JobResult[]> {
     ["missing_bills", () => missingBillAlerts(now)],
     ["sheet_backup", () => exportToSheet(now)],
     ["bill_inbox_reads", () => retryStaleReads(now)],
+    ["telnyx_invoices", () => telnyxInvoices(now)],
   ];
   const results: JobResult[] = [];
   for (const [job, run] of jobs) {
