@@ -13,7 +13,7 @@ export default async function ExportPage() {
         <form action="/expenses/export/download" method="get" className="flex flex-col gap-5">
           <p className="text-base text-ink-700">
             A CSV of bank charges and bills dated in this range, with their match status, the bill or charge they are matched
-            to, the vendor, the category and any no-bill reason.
+            to, the vendor, the category, any no-bill reason and the project (the last column).
           </p>
           <div className="flex flex-wrap gap-4">
             <label className="flex flex-col gap-1 text-base font-medium text-ink-700">

@@ -17,6 +17,7 @@ export type BillFormValues = {
   amountDecimal: string;
   currencyCode: string;
   categoryId: string | null;
+  projectId: string | null;
   notes: string | null;
 };
 
@@ -26,6 +27,7 @@ export function BillForm({
   values,
   vendors,
   categories,
+  projects,
   currencies,
   submitLabel,
 }: {
@@ -33,6 +35,8 @@ export function BillForm({
   values?: BillFormValues;
   vendors: Option[];
   categories: Option[];
+  /** Every project. Archived ones are offered only on the bill that already has them. */
+  projects: { id: string; name: string; archived: boolean }[];
   currencies: { code: string; name?: string }[];
   submitLabel: string;
 }) {
@@ -97,7 +101,19 @@ export function BillForm({
             ))}
           </Select>
         </Label>
-  
+        <Label text="Project" hint="One project per bill.">
+          <Select name="projectId" defaultValue={values?.projectId ?? ""}>
+            <option value="">No project</option>
+            {projects
+              .filter((p) => !p.archived || p.id === values?.projectId)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.archived ? `${p.name} (archived)` : p.name}
+                </option>
+              ))}
+          </Select>
+        </Label>
+
         <div className="@lg:col-span-2">
           <Label text="Notes">
             <Textarea name="notes" rows={3} maxLength={2000} defaultValue={values?.notes ?? ""} />

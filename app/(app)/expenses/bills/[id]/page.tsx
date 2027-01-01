@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireAccess } from "@/src/auth/dal";
 import { BILL_STATUS_LABELS } from "@/src/domain/expenses";
-import { getBill, listCategories, listVendors } from "@/src/domain/expense-queries";
+import { getBill, listAllProjects, listCategories, listVendors } from "@/src/domain/expense-queries";
 import { formatDate, formatFileSize } from "@/src/domain/format";
 import { formatMoney } from "@/src/domain/money";
 import { listCurrencies } from "@/src/domain/staff-queries";
@@ -22,7 +22,12 @@ export default async function BillPage({ params }: PageProps<"/expenses/bills/[i
   if (!data) notFound();
   const { bill, files, matches } = data;
 
-  const [vendors, categories, currencies] = await Promise.all([listVendors(), listCategories(), listCurrencies()]);
+  const [vendors, categories, projects, currencies] = await Promise.all([
+    listVendors(),
+    listCategories(),
+    listAllProjects(),
+    listCurrencies(),
+  ]);
   const currency = currencies.find((c) => c.code === bill.currency_code);
   const money = (minor: number) => (currency ? formatMoney(minor, currency) : `${minor} ${bill.currency_code}`);
   const paidMinor = matches.reduce((sum, m) => sum + m.bill_amount_minor, 0);
@@ -42,6 +47,12 @@ export default async function BillPage({ params }: PageProps<"/expenses/bills/[i
             {!isVoid && paidMinor > 0 && ` · ${money(paidMinor)} matched`}
           </p>
         </div>
+        {bill.project && (
+          <p className="text-base text-ink-700 [overflow-wrap:anywhere]">
+            Project: {bill.project.name}
+            {bill.project.archived_at !== null && " (archived)"}
+          </p>
+        )}
         <div>
           <ActionButton
             action={setBillVoid.bind(null, bill.id, !isVoid)}
@@ -63,10 +74,12 @@ export default async function BillPage({ params }: PageProps<"/expenses/bills/[i
             amountDecimal: (bill.amount_minor / 10 ** (currency?.decimal_places ?? 2)).toFixed(currency?.decimal_places ?? 2),
             currencyCode: bill.currency_code,
             categoryId: bill.category_id,
+            projectId: bill.project_id,
             notes: bill.notes,
           }}
           vendors={vendors.map((v) => ({ id: v.id, name: v.name }))}
           categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+          projects={projects.map((p) => ({ id: p.id, name: p.name, archived: p.archived_at !== null }))}
           currencies={currencies}
           submitLabel="Save changes"
         />

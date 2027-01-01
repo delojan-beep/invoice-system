@@ -174,6 +174,7 @@ const billSchema = z.object({
   amount: z.string().trim().min(1, "Enter the amount"),
   currency: z.string().regex(/^[A-Z]{3}$/, "Choose a currency"),
   categoryId: z.union([z.uuid(), z.literal("")]).optional(),
+  projectId: z.union([z.uuid(), z.literal("")]).optional(),
   notes: z.string().trim().max(2000, "Keep the notes under 2,000 characters").optional(),
 });
 
@@ -201,6 +202,8 @@ export async function saveBill(billId: string | null, _prev: FormState, formData
   const row = {
     vendor_id: vendor.vendorId,
     category_id: input.categoryId || null,
+    // Saving "No project" on an existing bill clears it.
+    project_id: input.projectId || null,
     bill_date: input.billDate,
     due_date: input.dueDate || null,
     reference: input.reference || null,
@@ -559,6 +562,7 @@ export async function confirmInboxItem(inboxId: string, _prev: FormState, formDa
     p_currency: input.currency,
     p_category: input.categoryId || undefined,
     p_notes: input.notes || undefined,
+    p_project: input.projectId || undefined,
   });
   if (error) return fail(error);
   redirect(`/expenses/bills/${billId}`);

@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   const supabase = await createClient();
   const [transactions, bills, matches, currencies] = await Promise.all([
     supabase.from("bank_transactions").select("id, booked_on, description, reference, amount_minor, currency_code, no_bill_reason"),
-    supabase.from("bills").select("id, bill_date, reference, amount_minor, currency_code, status, notes, vendor:vendors(name), category:expense_categories(name)"),
+    supabase.from("bills").select("id, bill_date, reference, amount_minor, currency_code, status, notes, vendor:vendors(name), category:expense_categories(name), project:projects(name)"),
     supabase.from("reconciliation_matches").select("transaction_id, bill_id, charge_amount_minor, bill_amount_minor"),
     listCurrencies(),
   ]);
@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
 
   const header: Cell[] = [
     "Type", "Date", "Vendor", "Description", "Reference", "Category", "Amount", "Currency",
-    "Match status", "Matched to", "No bill needed reason",
+    "Match status", "Matched to", "No bill needed reason", "Project",
   ];
 
   const rows: Cell[][] = [];
@@ -70,6 +70,7 @@ export async function GET(request: NextRequest) {
       status,
       mine.map((m) => billLabel(m.bill_id)).join("; "),
       t.no_bill_reason ?? "",
+      unique(billsPaid.map((b) => b?.project?.name)),
     ]);
   }
 
@@ -86,6 +87,7 @@ export async function GET(request: NextRequest) {
       BILL_STATUS_LABELS[b.status],
       mine.map((m) => txLabel(m.transaction_id)).join("; "),
       "",
+      b.project?.name ?? "",
     ]);
   }
 
