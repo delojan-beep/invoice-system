@@ -174,10 +174,12 @@ export async function loadReconcile(filters: { account?: string; month?: string 
     });
   }
 
+  // Money out only. Incoming payments marked as transfers are handled on the Cash flow page.
   let noBillQuery = supabase
     .from("bank_transactions")
     .select("id, booked_on, description, amount_minor, currency_code, no_bill_reason, bank_account:bank_accounts(name)")
     .not("no_bill_reason", "is", null)
+    .lt("amount_minor", 0)
     .order("booked_on", { ascending: false })
     .limit(100);
   if (filters.account) noBillQuery = noBillQuery.eq("bank_account_id", filters.account);
@@ -226,6 +228,14 @@ export async function listMissingVendors(month: string) {
   return missingExpectedVendors({ vendors: vendorRead.data, bills, month });
 }
 
+/** Every project, archived ones included, by name. */
+export async function listAllProjects() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("projects").select("id, name, archived_at").order("name");
+  if (error) throw error;
+  return data;
+}
+
 export async function listVendors() {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -236,15 +246,18 @@ export async function listVendors() {
   return data;
 }
 
-export async function listBillsWithTotals(filters: { status?: BillStatus; vendor?: string }) {
+/** `project` is a project id, or "none" for bills without a project. */
+export async function listBillsWithTotals(filters: { status?: BillStatus; vendor?: string; project?: string }) {
   const supabase = await createClient();
   let query = supabase
     .from("bills")
-    .select("id, bill_date, due_date, reference, amount_minor, currency_code, status, vendor_id, vendor:vendors(name), category:expense_categories(name)")
+    .select("id, bill_date, due_date, reference, amount_minor, currency_code, status, vendor_id, vendor:vendors(name), category:expense_categories(name), project:projects(name)")
     .order("bill_date", { ascending: false })
     .limit(500);
   if (filters.status) query = query.eq("status", filters.status);
   if (filters.vendor) query = query.eq("vendor_id", filters.vendor);
+  if (filters.project === "none") query = query.is("project_id", null);
+  else if (filters.project) query = query.eq("project_id", filters.project);
   const [{ data: bills, error }, matches] = await Promise.all([query, allMatches()]);
   if (error) throw error;
 
@@ -257,7 +270,7 @@ export async function getBill(id: string) {
   const supabase = await createClient();
   const { data: bill, error } = await supabase
     .from("bills")
-    .select("*, vendor:vendors(id, name), category:expense_categories(id, name)")
+    .select("*, vendor:vendors(id, name), category:expense_categories(id, name), project:projects(id, name, archived_at)")
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;

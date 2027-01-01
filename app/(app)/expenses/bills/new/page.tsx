@@ -1,5 +1,5 @@
 import { requireAccess } from "@/src/auth/dal";
-import { listCategories, listVendors } from "@/src/domain/expense-queries";
+import { listAllProjects, listCategories, listVendors } from "@/src/domain/expense-queries";
 import { listCurrencies } from "@/src/domain/staff-queries";
 import { Card } from "@/src/ui/controls";
 import { saveBill } from "../../actions";
@@ -11,7 +11,12 @@ export const instant = false;
 
 export default async function NewBillPage() {
   await requireAccess(["accounts", "admin"]);
-  const [vendors, categories, currencies] = await Promise.all([listVendors(), listCategories(), listCurrencies()]);
+  const [vendors, categories, projects, currencies] = await Promise.all([
+    listVendors(),
+    listCategories(),
+    listAllProjects(),
+    listCurrencies(),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -24,6 +29,7 @@ export default async function NewBillPage() {
           action={saveBill.bind(null, null)}
           vendors={vendors.map((v) => ({ id: v.id, name: v.name }))}
           categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+          projects={projects.map((p) => ({ id: p.id, name: p.name, archived: p.archived_at !== null }))}
           currencies={currencies}
           submitLabel="Save bill"
         />

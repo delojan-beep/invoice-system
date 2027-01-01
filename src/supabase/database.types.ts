@@ -201,14 +201,14 @@ isOneToOne: false
                   ]
                 },"bills": {
                   Row: {
-                    "amount_minor": number,"bill_date": string,"category_id": string | null,"created_at": string,"created_by": string,"currency_code": string,"due_date": string | null,"id": string,"notes": string | null,"reference": string | null,"status": Database["public"]['Enums']["bill_status"],"updated_at": string,"vendor_id": string
+                    "amount_minor": number,"bill_date": string,"category_id": string | null,"created_at": string,"created_by": string,"currency_code": string,"due_date": string | null,"id": string,"notes": string | null,"project_id": string | null,"reference": string | null,"status": Database["public"]['Enums']["bill_status"],"updated_at": string,"vendor_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_minor": number,"bill_date": string,"category_id"?: string | null,"created_at"?: string,"created_by": string,"currency_code": string,"due_date"?: string | null,"id"?: string,"notes"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["bill_status"],"updated_at"?: string,"vendor_id": string
+                    "amount_minor": number,"bill_date": string,"category_id"?: string | null,"created_at"?: string,"created_by": string,"currency_code": string,"due_date"?: string | null,"id"?: string,"notes"?: string | null,"project_id"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["bill_status"],"updated_at"?: string,"vendor_id": string
                   }
                   Update: {
-                    "amount_minor"?: number,"bill_date"?: string,"category_id"?: string | null,"created_at"?: string,"created_by"?: string,"currency_code"?: string,"due_date"?: string | null,"id"?: string,"notes"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["bill_status"],"updated_at"?: string,"vendor_id"?: string
+                    "amount_minor"?: number,"bill_date"?: string,"category_id"?: string | null,"created_at"?: string,"created_by"?: string,"currency_code"?: string,"due_date"?: string | null,"id"?: string,"notes"?: string | null,"project_id"?: string | null,"reference"?: string | null,"status"?: Database["public"]['Enums']["bill_status"],"updated_at"?: string,"vendor_id"?: string
                   }
                   Relationships: [
                     {
@@ -229,6 +229,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "currencies"
       referencedColumns: ["code"]
+    },{
+      foreignKeyName: "bills_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
     },{
       foreignKeyName: "bills_vendor_id_fkey"
       columns: ["vendor_id"]
@@ -453,6 +459,20 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"projects": {
+                  Row: {
+                    "archived_at": string | null,"created_at": string,"id": string,"name": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "archived_at"?: string | null,"created_at"?: string,"id"?: string,"name": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "archived_at"?: string | null,"created_at"?: string,"id"?: string,"name"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"reconciliation_events": {
                   Row: {
                     "action": string,"actor_id": string | null,"bill_id": string | null,"created_at": string,"detail": NonNullable<Json>,"id": string,"transaction_id": string | null
@@ -609,7 +629,7 @@ isOneToOne: false
             }[]
                            },
 "confirm_bill_inbox":
-{ Args: { "p_amount_minor": number,"p_bill_date": string,"p_category"?: string,"p_currency": string,"p_due_date"?: string,"p_inbox": string,"p_notes"?: string,"p_reference"?: string,"p_vendor": string }; Returns: string
+{ Args: { "p_amount_minor": number,"p_bill_date": string,"p_category"?: string,"p_currency": string,"p_due_date"?: string,"p_inbox": string,"p_notes"?: string,"p_project"?: string,"p_reference"?: string,"p_vendor": string }; Returns: string
                            },
 "confirm_payment":
 { Args: { "p_actual_rate": number,"p_amount_received_minor": number,"p_amount_sent_minor": number,"p_fee_paid_by": Database["public"]['Enums']["wise_fee_payer"],"p_invoice": string,"p_received_currency": string,"p_sent_currency": string,"p_wise_fee_minor": number,"p_wise_transfer_id": string }; Returns: undefined

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireAccess } from "@/src/auth/dal";
 import {
   getInboxItem,
+  listAllProjects,
   listBillsForDuplicateCheck,
   listCategories,
   listVendors,
@@ -126,7 +127,12 @@ async function ReviewForm({
   id: string;
   item: NonNullable<Awaited<ReturnType<typeof getInboxItem>>>;
 }) {
-  const [vendors, categories, currencies] = await Promise.all([listVendors(), listCategories(), listCurrencies()]);
+  const [vendors, categories, projects, currencies] = await Promise.all([
+    listVendors(),
+    listCategories(),
+    listAllProjects(),
+    listCurrencies(),
+  ]);
   const vendor = matchVendor(item.vendor_name, vendors);
   const currency = currencies.find((c) => c.code === item.currency_code);
   const places = currency?.decimal_places ?? 2;
@@ -153,6 +159,7 @@ async function ReviewForm({
     amountDecimal: item.amount_minor !== null ? (item.amount_minor / 10 ** places).toFixed(places) : "",
     currencyCode: item.currency_code ?? "",
     categoryId: null,
+    projectId: null,
     notes: null,
   };
 
@@ -191,6 +198,7 @@ async function ReviewForm({
           values={values}
           vendors={vendors.map((v) => ({ id: v.id, name: v.name }))}
           categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+          projects={projects.map((p) => ({ id: p.id, name: p.name, archived: p.archived_at !== null }))}
           currencies={currencies}
           submitLabel="Create bill"
         />

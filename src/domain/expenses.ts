@@ -8,8 +8,11 @@ export const BILL_STATUS_LABELS: Record<BillStatus, string> = {
   void: "Void",
 };
 
+export const BANK_FEE_REASON = "Bank fee";
+export const TRANSFER_REASON = "Transfer between own accounts";
+
 /** Reasons offered for a charge that needs no bill. "Other" asks for the detail. */
-export const NO_BILL_REASONS = ["Bank fee", "Transfer between own accounts", "Employee payout", "Other"] as const;
+export const NO_BILL_REASONS = [BANK_FEE_REASON, TRANSFER_REASON, "Employee payout", "Other"] as const;
 export const OTHER_REASON = "Other";
 
 /** Stored text for a no-bill reason. "Other" keeps the typed detail after a colon. */
